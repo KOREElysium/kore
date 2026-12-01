@@ -1,0 +1,17 @@
+// Runs the deploy script with the wallets from the local key file, without printing any private key.
+//   node scripts/with-keys.mjs            balances + dry run
+//   node scripts/with-keys.mjs --yes      balances + real deployment
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { ethers } from 'ethers';
+
+const FILE = process.env.KORE_KEYS || path.join(os.homedir(), 'kore-keys.txt'), text = readFileSync(FILE, 'utf8');
+const wallet = (name) => { const m = new RegExp(name + '\\s+address:\\s+(0x[0-9a-fA-F]{40})\\s+private key:\\s+(0x[0-9a-fA-F]{64})').exec(text); if (!m) throw new Error(name + ' not found in the key file'); return { address: m[1], key: m[2] }; };
+const deployer = wallet('DEPLOYER'), toll = wallet('TOLL'), relayer = wallet('RELAYER');
+const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'https://rpc.elysium.kinetiq.xyz');
+for (const [n, w] of [['deployer', deployer], ['toll', toll], ['relayer', relayer]]) console.log(n.padEnd(9), w.address, ethers.formatEther(await provider.getBalance(w.address)), 'HYPE · nonce', await provider.getTransactionCount(w.address));
+console.log('');
+const r = spawnSync(process.execPath, ['scripts/deploy.mjs', ...process.argv.slice(2)], { env: { ...process.env, SINK: toll.address, DEPLOYER_KEY: deployer.key }, stdio: 'inherit' });
+process.exit(r.status ?? 1);
