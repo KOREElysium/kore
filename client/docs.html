@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORE Docs · contracts, pool, notes and API</title>
+<meta name="description" content="How the KORE vault, kUSD and the ring-signature shielded pool work, function by function, with the API and the risks.">
+<link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Geist+Mono:wght@400&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
+<style>.prose{max-width:820px}.prose h3{scroll-margin-top:110px}.prose ul{margin:0 0 16px 20px;color:var(--fog);line-height:1.7}.prose li{margin-bottom:6px}.prose table{margin:0 0 20px}.prose td{word-break:normal}.prose td:first-child{text-transform:none;letter-spacing:0;font-size:13px;color:var(--ice)}.toc{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:34px}</style></head><body>
+<main class="app wrap">
+  <div class="pagehead"><h1>Documentation</h1></div>
+  <div class="toc"><a class="tag" href="#overview">overview</a><a class="tag" href="#contracts">contracts</a><a class="tag" href="#pool">pool</a><a class="tag" href="#dark">dark pool</a><a class="tag" href="#notes">notes</a><a class="tag" href="#tolls">tolls</a><a class="tag" href="#api">api</a><a class="tag" href="#run">run it</a><a class="tag" href="#risks">risks</a></div>
+  <div class="prose">
+    <h3 id="overview">Overview</h3>
+    <p>KORE is four contracts on Elysium (chain id 99901, gas paid in HYPE). The <b>vault</b> holds USDC and issues kUSD against it 1:1. Two <b>shielded pools</b>, one for kUSD and one for wrapped HYPE, take fixed amounts under one-time keys and pay them out against ring signatures, which hides which deposit a withdrawal comes from. The <b>dark pool</b> trades kUSD against HYPE in sealed batches funded from those pools.</p>
+    <p>This website is a front end to those contracts plus an optional relayer. It holds no funds and keeps no ledger. Every figure it shows is read from the chain.</p>
+    <div class="tbl"><table><tr><td>Vault</td><td id="aV">…</td></tr><tr><td>kUSD</td><td id="aK">…</td></tr><tr><td>kUSD pool</td><td id="aP">…</td></tr><tr><td>HYPE pool</td><td id="aH">…</td></tr><tr><td>Dark pool</td><td id="aD">…</td></tr><tr><td>USDC</td><td id="aU">…</td></tr><tr><td>Toll address</td><td id="aS">…</td></tr></table></div>
+
+    <h3 id="contracts">Contracts</h3>
+    <p><code>KoreVault</code> has three functions that change state:</p>
+    <ul><li><code>mint(amount, to)</code> pulls <code>amount</code> USDC from the caller and mints the same amount of kUSD to <code>to</code>.</li><li><code>redeem(amount, to)</code> burns <code>amount</code> kUSD from the caller and sends <code>amount</code> less 0.30% in USDC to <code>to</code>.</li><li><code>sweep()</code> sends <code>usdc.balanceOf(vault) - kusd.totalSupply()</code> to the toll address. It reverts when that difference is zero.</li></ul>
+    <p>There is no owner, admin, pause, freeze, fee setter, upgrade proxy or rescue function. <code>redeem</code> and <code>sweep</code> both end with <code>require(usdc.balanceOf(vault) &gt;= kusd.totalSupply())</code>.</p>
+    <p><code>KUSD</code> is a standard ERC-20 with 6 decimals. Its <code>mint</code> and <code>burn</code> accept calls from the vault only, and the vault is the contract that created it.</p>
+    <p><code>KorePool</code> is deployed twice, for kUSD and for wrapped HYPE. It has two functions that change state, <code>deposit</code> and <code>withdraw</code>, described below, and no owner.</p>
+    <p><code>KoreDark</code> has five: <code>place</code>, <code>reveal</code>, <code>settle</code>, <code>payout</code> and <code>reclaim</code>. It has no owner, no price feed and no fee setting.</p>
+
+    <h3 id="pool">The shielded pool</h3>
+    <p>kUSD deposits come in four sizes: 10, 100, 1,000 and 10,000. HYPE deposits come in four sizes too: 0.1, 1, 10 and 100, held as wrapped HYPE. Each size has its own sequence of rings, and a ring closes when it holds 16 deposits.</p>
+    <ul><li><b>Deposit.</b> Your browser picks a random secret <code>x</code> and sends the public key <code>P = x·G</code> on alt_bn128 with the kUSD. The contract appends <code>P</code> to the open ring.</li><li><b>Withdraw.</b> You sign the message <code>keccak(chainId, pool, denom, ringId, k, to, relayer, fee, memo)</code> with a linkable ring signature (LSAG) over the first <code>k</code> keys of the ring. The contract recomputes the signature with the curve precompiles at addresses <code>0x06</code> and <code>0x07</code> and pays <code>to</code>.</li><li><b>Key image.</b> The signature includes <code>I = x·H</code>, where <code>H</code> is a point derived from the ring's id. The same deposit always gives the same <code>I</code>, the contract records it, and a second withdrawal with that image reverts.</li></ul>
+    <p>What an observer learns from a withdrawal is that it spends one of the <code>k</code> deposits in that ring. A full ring gives 1 in 16. Claiming from a ring that holds few deposits gives less cover, and a ring of one gives none; the app shows the count before you sign. A full ring-of-16 withdrawal costs about 650,000 gas.</p>
+    <p>What is public: mints, redeems, deposits into the pool, and the recipient and time of each withdrawal.</p>
+
+    <h3 id="dark">The dark pool</h3>
+    <p>A sealed-bid batch auction between kUSD and HYPE. Time is cut into batches of a fixed length, set at deployment and shown in the app.</p>
+    <ul><li><b>Place (batch <code>b</code>).</b> You fund an order with a sealed note. The pool's ring signature covers the dark pool as recipient and a <code>memo</code> equal to your order's commitment, <code>keccak(limit, recipient, salt)</code>, so nobody can attach your funds to a different order. Only the dark pool itself can execute a withdrawal that carries a memo.</li><li><b>Reveal (batch <code>b + 1</code>).</b> You open the commitment by publishing the limit price, the recipient and the salt.</li><li><b>Settle (from batch <code>b + 2</code>).</b> Anyone calls <code>settle</code>. For each revealed limit the contract works out how much HYPE would trade at that price and takes the price that trades the most; if several tie, it takes the midpoint of the lowest and highest. Buys at or above the price and sells at or below it are filled at that one price, and the larger side is filled pro rata.</li><li><b>Pay out.</b> Anyone calls <code>payout</code> for an order. Proceeds and any unfilled remainder go to the order's recipient.</li></ul>
+    <p>Prices are quoted in kUSD per HYPE. A batch holds at most 24 orders per side. The dark pool charges nothing itself: the note pays the usual 0.30% pool toll as it leaves the shielded pool.</p>
+    <p>What is public: the side, lot size and batch of every order when it is placed; every revealed limit, the clearing price and the payout addresses after the batch closes. What is not: who funded an order, and its price while the batch is open.</p>
+    <p>An order that is not revealed in its window takes no part in the auction. Its owner can take it back with <code>reclaim</code>, which needs the same secret and keeps 1% for the toll address. The penalty exists because a trader who could walk away for free after seeing the other reveals would get a free look at the batch.</p>
+
+    <h3 id="notes">Notes and pay links</h3>
+    <p>A note is the secret <code>x</code> as text: <code>kore-note-</code> followed by 64 hex characters. It is generated in your browser, stored in this browser's local storage, and never sent to the server. A pay link is the app address with the note after the <code>#</code>, which browsers do not transmit.</p>
+    <p>Whoever holds a note can claim the deposit, once, to any address. Give someone a note and you have paid them. Lose it and the deposit stays in the pool for good.</p>
+
+    <h3 id="tolls">Tolls</h3>
+    <div class="tbl"><table><tr><td>Mint</td><td>none</td></tr><tr><td>Seal (pool deposit)</td><td>none</td></tr><tr><td>Redeem</td><td>0.30% in USDC, left in the vault as surplus until <code>sweep</code></td></tr><tr><td>Claim (pool withdrawal)</td><td>0.30% of the denomination in kUSD, sent to the toll address</td></tr><tr><td>Dark pool order</td><td>none beyond the 0.30% pool toll on the note that funds it</td></tr><tr><td>Unrevealed order</td><td>1% of the order when it is reclaimed</td></tr><tr><td>Relayer</td><td>a flat fee in kUSD shown in the app, paid only when you use it</td></tr></table></div>
+    <p>The toll address is set in every constructor and cannot be changed. It is the budget for buying $KORE on the market and burning it, and its balance and transactions are visible on the explorer. $KORE carries no claim on the vault's USDC.</p>
+
+    <h3 id="api">API</h3>
+    <pre>GET  /api/config   chain id, RPC, explorer, contract addresses, relayer address and fee
+GET  /api/stats    reserves, supply, backing, tolls, sealed value, open ring per denomination
+POST /api/relay         { asset, denom, ringId, k, to, fee, c0, s[], image[2] }  ->  { tx }
+POST /api/dark/place    { buy, denom, ringId, k, fee, c0, s[], image[2], commitment }  ->  { tx }
+POST /api/dark/reveal   { id, limit, recipient, salt }  ->  { tx }
+POST /api/dark/reclaim  { id, limit, recipient, salt }  ->  { tx }</pre>
+    <p>Amounts are strings in base units (6 decimals for kUSD, 18 for HYPE). When a relayer key is set the server also settles finished batches and pays out revealed orders; both calls are open to anyone. The relayer checks the withdrawal against the pool first and returns the pool's own revert reason if it would fail. It cannot alter the recipient or the fee, because both are inside the signed message.</p>
+
+    <h3 id="run">Run it yourself</h3>
+    <pre>npm install
+npm run build        # compiles the contracts with Foundry
+npm test             # 120 checks: ring signatures, vault and pools, dark pool, on a local chain
+npm run dev          # local chain, contracts, relayer and this site on :8350</pre>
+    <p>You never need this site to use KORE. Every function above can be called from a block explorer or a script, and <code>client/lsag.js</code> is the complete signing code.</p>
+
+    <h3 id="risks">Risks</h3>
+    <ul><li>The contracts are open source and tested but have not had an independent audit yet. A bug could lose funds.</li><li>Privacy depends on the other deposits in your ring. Few deposits means little cover.</li><li>A lost note cannot be recovered by anyone.</li><li>kUSD is only as sound as USDC. If USDC lost its peg, or its issuer froze the vault's balance, kUSD would follow.</li><li>The dark pool has no market maker. An order only fills if the other side shows up in the same batch at a compatible price; otherwise it is returned.</li><li>A dark pool order must be opened in the batch after it was placed. Miss the window and reclaiming it costs 1%.</li><li>The relayer can refuse to send a claim. It cannot take or redirect one, and you can always claim from your own wallet.</li></ul>
+  </div>
+</main>
+<script type="module">
+import { chrome, config, $ } from '/common.js'; chrome();
+config().then((c) => { for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
+</script></body></html>

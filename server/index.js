@@ -1,0 +1,135 @@
+// KORE server: serves the site, reads the vault, pools and dark pool from Elysium for /api/stats,
+// and (optionally) relays shielded claims and dark pool orders so a fresh address needs no gas.
+// It holds no user funds and keeps no ledger: every number comes from the chain.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ethers } from 'ethers';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ZERO_MEMO } from '../client/abi.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), CLIENT = path.join(ROOT, 'client');
+const PORT = +(process.env.PORT || 8350);
+const CHAIN_ID = +(process.env.CHAIN_ID || 99901);
+const RPC_URL = process.env.RPC_URL || 'https://rpc.elysium.kinetiq.xyz';
+const EXPLORER = process.env.EXPLORER || 'https://elysium.kinetiq.xyz/explorer';
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || '');
+const dep = (() => { const f = path.join(ROOT, 'deployments', CHAIN_ID + '.json'); try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; } catch { return {}; } })();
+const pick = (env, key) => (isAddr(process.env[env]) ? process.env[env] : dep[key] || '');
+const VAULT = pick('VAULT_ADDR', 'vault'), POOL = pick('POOL_ADDR', 'pool'), HYPE_POOL = pick('HYPE_POOL_ADDR', 'hypePool'), DARK = pick('DARK_ADDR', 'dark');
+const KORE_MINT = isAddr(process.env.KORE_MINT) ? process.env.KORE_MINT : '';
+const X_URL = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]{1,15}$/.test(process.env.X_URL || '') ? process.env.X_URL : '';
+const GH_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(process.env.GH_URL || '') ? process.env.GH_URL : 'https://github.com/KOREElysium/kore';
+const RELAY_FEE = BigInt(process.env.RELAY_FEE || 500_000); // kUSD base units (6 dp): 0.50 kUSD
+const RELAY_FEE_HYPE = BigInt(process.env.RELAY_FEE_HYPE || 20_000_000_000_000_000n); // HYPE wei: 0.02 HYPE
+
+const provider = new ethers.JsonRpcProvider(RPC_URL, CHAIN_ID, { staticNetwork: true });
+const vault = VAULT ? new ethers.Contract(VAULT, VAULT_ABI, provider) : null;
+const pool = POOL ? new ethers.Contract(POOL, POOL_ABI, provider) : null;
+const hypePool = HYPE_POOL ? new ethers.Contract(HYPE_POOL, POOL_ABI, provider) : null;
+const dark = DARK ? new ethers.Contract(DARK, DARK_ABI, provider) : null;
+// The relayer key only pays gas. It never holds deposits or order funds.
+const relayer = process.env.RELAYER_KEY && pool ? new ethers.NonceManager(new ethers.Wallet(process.env.RELAYER_KEY, provider)) : null;
+const relayerAddr = relayer ? await relayer.getAddress() : '';
+
+const addrs = {};
+const config = () => ({ chainId: CHAIN_ID, chainHex: '0x' + CHAIN_ID.toString(16), rpcUrl: RPC_URL, explorer: EXPLORER, network: process.env.NETWORK || (CHAIN_ID === 99901 ? 'Elysium' : 'Local chain'), gas: 'HYPE',
+  vault: VAULT, pool: POOL, hypePool: HYPE_POOL, dark: DARK, kusd: addrs.kusd || '', usdc: addrs.usdc || '', whype: addrs.whype || '', sink: addrs.sink || '', period: addrs.period || 0,
+  mint: KORE_MINT, x: X_URL, gh: GH_URL, relayer: relayerAddr, relayFee: RELAY_FEE.toString(), relayFeeHype: RELAY_FEE_HYPE.toString() });
+let stats = { live: false }, statsAt = 0, pending = null;
+
+const ringsOf = async (p) => { const denoms = await p.allDenoms(); return Promise.all(denoms.map(async (d) => { const id = await p.currentRing(d); return { denom: d.toString(), ring: Number(id), filled: Number(await p.ringCount(d, id)) }; })); };
+async function readStats() {
+  if (!vault || !pool) return { live: false };
+  if (!addrs.kusd) { [addrs.kusd, addrs.usdc, addrs.sink] = await Promise.all([vault.kusd(), vault.usdc(), vault.sink()]); }
+  if (dark && !addrs.whype) { addrs.whype = await dark.hype(); addrs.period = Number(await dark.period()); }
+  const kusd = new ethers.Contract(addrs.kusd, ERC20_ABI, provider);
+  const [blk, reserves, supply, surplus, minted, redeemed, tolls, swept, sealed, deposits, withdrawals, ringSize, redeemBps, poolBps, rings] = await Promise.all([
+    provider.getBlock('latest'), vault.reserves(), kusd.totalSupply(), vault.surplus(), vault.totalMinted(), vault.totalRedeemed(), vault.totalTolls(), vault.totalSwept(),
+    pool.sealedValue(), pool.totalDeposits(), pool.totalWithdrawals(), pool.RING_SIZE(), vault.REDEEM_TOLL_BPS(), pool.TOLL_BPS(), ringsOf(pool)]);
+  const s = (v) => v.toString();
+  const out = { live: true, block: blk.number, chainTime: blk.timestamp, at: Date.now(), reserves: s(reserves), supply: s(supply), surplus: s(surplus), backing: supply > 0n ? Number((reserves * 1_000_000n) / supply) / 1e6 : 1,
+    minted: s(minted), redeemed: s(redeemed), tolls: s(tolls), swept: s(swept), sealed: s(sealed), deposits: Number(deposits), withdrawals: Number(withdrawals),
+    ringSize: Number(ringSize), redeemBps: Number(redeemBps), poolBps: Number(poolBps), rings };
+  if (hypePool) { const [hs, hd, hw, hr] = await Promise.all([hypePool.sealedValue(), hypePool.totalDeposits(), hypePool.totalWithdrawals(), ringsOf(hypePool)]); out.hype = { sealed: s(hs), deposits: Number(hd), withdrawals: Number(hw), rings: hr }; }
+  if (dark) { const period = addrs.period, cur = Math.floor(blk.timestamp / period), [open, rev, vol, last, lastB, count, maxSide] = await Promise.all([dark.batchInfo(cur), dark.batchInfo(cur - 1), dark.totalVolumeUsd(), dark.lastPrice(), dark.lastSettledBatch(), dark.orderCount(), dark.MAX_PER_SIDE()]);
+    out.dark = { period, batch: cur, batchEndsAt: (cur + 1) * period, open: { buys: Number(open.buys), sells: Number(open.sells) }, revealing: { buys: Number(rev.buys), sells: Number(rev.sells) }, volumeUsd: s(vol), lastPrice: s(last), lastSettledBatch: Number(lastB), orders: Number(count), maxPerSide: Number(maxSide) }; }
+  return out;
+}
+async function getStats() {
+  if (Date.now() - statsAt < 8_000) return stats;
+  pending ||= readStats().then((s) => { stats = s; statsAt = Date.now(); }).catch((e) => { stats = { ...stats, error: 'chain read failed' }; statsAt = Date.now() - 5_000; console.error('[stats]', e.shortMessage || e.message); }).finally(() => (pending = null));
+  await pending; return stats;
+}
+
+// One transaction at a time keeps the relayer nonce in order.
+let chain = Promise.resolve();
+const big = (v, what) => { if (!/^(0x[0-9a-fA-F]{1,64}|[0-9]{1,78})$/.test(String(v))) throw new Error('bad ' + what); return BigInt(v); };
+const hex32 = (v, what) => { if (!/^0x[0-9a-fA-F]{64}$/.test(String(v))) throw new Error('bad ' + what); return v; };
+const queue = (run) => { const p = chain.then(run, run); chain = p.catch(() => {}); return p; };
+async function sendTx(contract, fn, args) {
+  if (!relayer) throw new Error('this server does not relay; send the transaction from your own wallet');
+  return queue(async () => { const w = contract.connect(relayer);
+    try { await w[fn].staticCall(...args); } catch (e) { throw new Error(e.reason || e.shortMessage || 'the contract rejected this'); }
+    try { const tx = await w[fn](...args); statsAt = 0; return { tx: tx.hash }; } catch (e) { relayer.reset(); throw new Error(e.shortMessage || 'could not send the transaction'); } });
+}
+function sigOf(b) {
+  if (!Array.isArray(b.s) || b.s.length < 1 || b.s.length > 64 || !Array.isArray(b.image) || b.image.length !== 2) throw new Error('bad signature');
+  return { denom: big(b.denom, 'denomination'), ringId: big(b.ringId, 'ring'), k: big(b.k, 'ring length'), fee: big(b.fee, 'fee'), c0: big(b.c0, 'signature'), s: b.s.map((v) => big(v, 'signature')), image: b.image.map((v) => big(v, 'key image')) };
+}
+const minFee = (hype) => (hype ? RELAY_FEE_HYPE : RELAY_FEE), feeText = (hype) => (hype ? ethers.formatEther(RELAY_FEE_HYPE) + ' HYPE' : ethers.formatUnits(RELAY_FEE, 6) + ' kUSD');
+async function relayClaim(b) {
+  if (!isAddr(b.to)) throw new Error('bad recipient');
+  const hype = b.asset === 'hype', p = hype ? hypePool : pool; if (!p) throw new Error('that pool is not available');
+  const q = sigOf(b); if (q.fee < minFee(hype)) throw new Error('relay fee is ' + feeText(hype));
+  return sendTx(p, 'withdraw', [q.denom, q.ringId, q.k, b.to, relayerAddr, q.fee, q.c0, q.s, q.image, ZERO_MEMO]);
+}
+async function relayOrder(b) {
+  if (!dark) throw new Error('the dark pool is not available');
+  const buy = b.buy === true, q = sigOf(b); if (q.fee < minFee(!buy)) throw new Error('relay fee is ' + feeText(!buy));
+  return sendTx(dark, 'place', [buy, q.denom, q.ringId, q.k, relayerAddr, q.fee, q.c0, q.s, q.image, hex32(b.commitment, 'commitment')]);
+}
+async function relayReveal(b) {
+  if (!dark) throw new Error('the dark pool is not available'); if (!isAddr(b.recipient)) throw new Error('bad recipient');
+  return sendTx(dark, 'reveal', [big(b.id, 'order'), big(b.limit, 'limit'), b.recipient, hex32(b.salt, 'salt')]);
+}
+
+// Keeper: settle finished batches and pay out revealed orders, so traders do not have to come back a third time.
+// Both calls are open to anyone; this only saves users the gas.
+async function keeper() {
+  if (!dark || !relayer) return;
+  try { const period = addrs.period || Number(await dark.period()), cur = Math.floor((await provider.getBlock('latest')).timestamp / period);
+    for (let b = cur - 8; b <= cur - 2; b++) { const info = await dark.batchInfo(b); if (!info.ids.length) continue;
+      if (!info.settled) { await sendTx(dark, 'settle', [b]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); if (!(await dark.batchInfo(b)).settled) continue; }
+      for (const id of info.ids) { const o = await dark.orders(id); if (o.revealed && !o.closed) await sendTx(dark, 'payout', [id]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); } }
+  } catch (e) { console.error('[keeper]', e.shortMessage || e.message); }
+}
+if (dark && relayer) { let busy = false; setInterval(async () => { if (busy) return; busy = true; await keeper(); busy = false; }, +(process.env.KEEPER_MS || 15_000)); }
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };
+const PAGES = { '/': 'index.html', '/app': 'app.html', '/docs': 'docs.html' };
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const relayReclaim = async (b) => { if (!dark) throw new Error('the dark pool is not available'); if (!isAddr(b.recipient)) throw new Error('bad recipient'); return sendTx(dark, 'reclaim', [big(b.id, 'order'), big(b.limit, 'limit'), b.recipient, hex32(b.salt, 'salt')]); };
+const hits = new Map(), POSTS = { '/api/relay': relayClaim, '/api/dark/place': relayOrder, '/api/dark/reveal': relayReveal, '/api/dark/reclaim': relayReclaim };
+
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x').pathname;
+  try {
+    if (u === '/api/config') { await getStats().catch(() => {}); return json(res, 200, config()); }
+    if (u === '/api/stats') return json(res, 200, await getStats());
+    if (POSTS[u] && req.method === 'POST') {
+      const ip = req.socket.remoteAddress || '', now = Date.now(), h = (hits.get(ip) || []).filter((t) => now - t < 60_000);
+      if (h.length >= 12) return json(res, 429, { error: 'slow down: try again in a minute' }); h.push(now); hits.set(ip, h); if (hits.size > 5000) hits.clear();
+      let body = ''; for await (const c of req) { body += c; if (body.length > 20_000) return json(res, 413, { error: 'too large' }); }
+      try { return json(res, 200, await POSTS[u](JSON.parse(body || '{}'))); } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    if (u.startsWith('/api/')) return json(res, 404, { error: 'not found' });
+    const rel = PAGES[u] || u.slice(1), file = path.normalize(path.join(CLIENT, rel));
+    if (!file.startsWith(CLIENT)) { res.writeHead(403); return res.end(); }
+    const data = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': file.includes('vendor') ? 'public, max-age=86400' : 'no-cache' }); res.end(data);
+  } catch {
+    try { const data = await readFile(path.join(CLIENT, '404.html')); res.writeHead(404, { 'content-type': TYPES['.html'] }); res.end(data); } catch { res.writeHead(404); res.end('not found'); }
+  }
+}).listen(PORT, () => console.log(`KORE on :${PORT} · chain ${CHAIN_ID} · vault ${VAULT || 'not set'} · pool ${POOL || 'not set'} · dark pool ${DARK || 'not set'} · relayer ${relayerAddr || 'off'}`));

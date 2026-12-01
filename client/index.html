@@ -1,0 +1,211 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORE · the private dollar of Elysium</title>
+<meta name="description" content="kUSD is a dollar on Elysium minted 1:1 against USDC held in a vault contract with no owner. Seal it in the ring-signature pool and it moves with no link between sender and receiver.">
+<meta property="og:title" content="KORE · the private dollar of Elysium"><meta property="og:description" content="Backed 1:1 by USDC in an ownerless vault. Moved through a ring-of-16 shielded pool. Two contracts, no keys.">
+<meta property="og:image" content="https://koreelysium.org/og.png"><meta property="og:url" content="https://koreelysium.org"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://koreelysium.org/og.png">
+<link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Geist+Mono:wght@400&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/landing.css">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body class="has-ann">
+<div class="ann"><b>Open</b><span>The dark pool is built: sealed kUSD and HYPE orders, one clearing price per batch, no operator.</span><a href="/#dark">Read more</a></div>
+<div class="soc"><a href="/app">app</a><a href="/docs">docs</a></div>
+<div class="prog"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="25" fill="none" stroke="currentColor" stroke-opacity=".25"/><circle id="pc" cx="27" cy="27" r="25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="157.1" stroke-dashoffset="157.1"/></svg><span id="pt">0%</span></div>
+
+<div class="stage">
+  <section id="hero">
+    <div class="mq" aria-hidden="true"><span>PRIVATE</span><span>DOLLAR</span><span>PRIVATE</span><span>DOLLAR</span></div>
+    <canvas id="gl"></canvas>
+    <div class="hbadge" id="hb"></div>
+    <div class="hfoot"><h1>The private dollar of Elysium</h1><div class="row"><a class="b l" href="/app">Open App</a><a class="b" href="/docs">Documentation</a></div></div>
+    <div class="cue"><i></i>Scroll to explore</div>
+  </section>
+  <section class="state">
+    <h2 class="big" data-words>Kore gives <span class="ico" data-ico="34"></span> every dollar on Hyperliquid's layer 2 a way <span class="ico" data-ico="34"></span> to move without being followed</h2>
+    <a class="pill" href="/app"><i></i><span id="pill">Elysium mainnet · chain 99901</span></a>
+    <p class="sub">kUSD is minted 1:1 against USDC that sits in a vault contract nobody controls. Seal it in the pool and the link between who paid and who got paid is gone.</p>
+  </section>
+</div>
+
+<div class="solid">
+<section>
+  <div class="fanbox"><svg class="fan" id="fan1" viewBox="0 0 1000 600" preserveAspectRatio="none"></svg></div>
+  <div class="plate"><a class="logo" href="/" id="plogo"></a><h3>Backed in the open</h3><div class="cap">1 kUSD : 1 USDC</div></div>
+  <div class="center rv"><h2>Backed in the open. Spent in the dark.</h2><p>The reserve is public: one contract, one USDC balance, readable by anyone at any block. The payments are not: a withdrawal from the pool proves it owns <em style="font-style:normal;color:var(--ice)">one</em> of up to 16 deposits and never says which.</p></div>
+  <div class="glyphs rv">
+    <div><svg width="84" height="84" viewBox="0 0 84 84" fill="none" stroke="currentColor"><g id="g1"></g></svg>sender</div>
+    <div><svg width="84" height="84" viewBox="0 0 84 84" fill="none" stroke="currentColor"><g id="g2"></g></svg>receiver</div>
+    <div><svg width="84" height="84" viewBox="0 0 84 84" fill="none" stroke="currentColor"><g id="g3"></g></svg>the link</div>
+  </div>
+</section>
+
+<section class="mani">
+  <div><p data-words>Every stablecoin transfer is a public record: who paid, who was paid, how much, for good.</p></div>
+  <div><p data-words>On a transparent chain your salary, your suppliers and your balance are one explorer search away. The private dollars that came before fixed that by asking you to hand the money to an operator and trust the ledger they kept.</p><p data-words>Kore splits the two jobs. A vault with no owner holds the USDC. A ring-signature pool hides who is moving the kUSD. Nobody is in the middle.</p></div>
+</section>
+<div class="ringcta"><span id="rb"></span><a class="b l" href="/app">Mint kUSD</a></div>
+
+<section class="light" id="lifecycle">
+  <h2 class="big">Lifecycle of a <em>private dollar</em> on Kore</h2>
+  <div class="steps3">
+    <div class="rv"><h4><small>01</small>Mint</h4><p>Send USDC to the vault and receive the same amount of kUSD. The USDC stays in the contract until someone redeems.</p></div>
+    <div class="rv"><h4><small>02</small>Seal</h4><p>Deposit 10, 100, 1,000 or 10,000 kUSD into the pool under a one-time key. Your browser keeps the secret as a note.</p></div>
+    <div class="rv"><h4><small>03</small>Claim</h4><p>The note signs inside its ring and pays any address. A relayer can send the transaction, so the receiver needs no gas and no history.</p></div>
+  </div>
+  <canvas id="gl2"></canvas>
+</section>
+
+<section class="nodes" id="contracts">
+  <h2 class="big">Four contracts. No keys.</h2>
+  <p class="sub">The vault, the two shielded pools and the dark pool have no owner, no admin, no pause switch and no upgrade path. The functions below are every way funds can move.</p>
+  <div class="tiles"><div class="tile a"><span id="t1"></span></div><div class="tile b"><svg width="74" height="74" viewBox="0 0 24 24" fill="none" stroke="#dffff6" stroke-width="1.3"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="2.5" r="1.1" fill="#dffff6"/><circle cx="20.2" cy="16.7" r="1.1" fill="#dffff6"/><circle cx="3.8" cy="16.7" r="1.1" fill="#dffff6"/></svg></div></div>
+  <div class="duo">
+    <div class="rv"><h4>Vault</h4><p><span class="mono" style="color:var(--ice)">mint</span> takes USDC and issues kUSD 1:1. <span class="mono" style="color:var(--ice)">redeem</span> burns kUSD and pays USDC less a 0.30% toll. <span class="mono" style="color:var(--ice)">sweep</span> can move only what the vault holds above full backing.</p><p class="mono" id="aV" style="font-size:12px;word-break:break-all"></p></div>
+    <div class="rv"><h4>Pool</h4><p><span class="mono" style="color:var(--ice)">deposit</span> adds your one-time key to a ring. <span class="mono" style="color:var(--ice)">withdraw</span> checks a linkable ring signature on alt_bn128 and pays out once per deposit. The secret key is the only thing that can release it.</p><p class="mono" id="aP" style="font-size:12px;word-break:break-all"></p></div>
+  </div>
+  <div class="ctafan"><svg class="fan" id="fan2" viewBox="0 0 1000 600" preserveAspectRatio="none"></svg><a class="b l" href="/docs#contracts">Read the contracts</a></div>
+</section>
+
+<section class="blk" id="dark"><div class="wrap">
+  <h2>A dark pool with no operator</h2><p class="sub">Trade kUSD against HYPE without showing your hand. Orders are funded by shielded notes and sealed until the batch closes, so there is nothing to front-run and nobody running the book.</p>
+  <div class="rw">
+    <div class="rv"><span class="cap">01 · seal the order</span><h4>Nobody knows it is you</h4><p>An order is paid for by a note from the shielded pool. The ring signature proves the funds are real and never says whose they are. The limit price goes in as a hash.</p><a href="/app#trade">Place an order →</a></div>
+    <div class="rv"><span class="cap">02 · the batch closes</span><h4>One price for everyone</h4><p>Orders are opened together. The contract finds the single price that trades the most HYPE and fills every order at that price. No order sees another before it is locked in.</p><a href="/docs#dark">How the price is set →</a></div>
+    <div class="rv"><span class="cap">03 · settlement</span><h4>Paid to a fresh address</h4><p>Proceeds and anything unfilled go to the address named inside the sealed order. With the relayer that address needs no gas and no history.</p><a href="/docs#dark">What stays public →</a></div>
+  </div>
+  <div class="rwbar rv"><b>No operator. No price feed. <em>No order book to read.</em></b><span class="cap">kusd ↔ hype · sealed batches</span></div>
+</div></section>
+
+<section class="uses">
+  <h2 class="big" style="margin:0 auto">How it holds</h2>
+  <div class="track" id="track"></div>
+</section>
+
+<section class="blk"><div class="wrap">
+  <h2>Read from the chain</h2><p class="sub">These four numbers are read from the vault and the pool on Elysium and refresh every few seconds. This site keeps no ledger of its own.</p>
+  <div class="nums">
+    <div class="rv"><span class="cap">usdc in the vault</span><b id="nR">…</b><p>The USDC balance of the vault contract.</p></div>
+    <div class="rv"><span class="cap">kusd supply</span><b id="nS">…</b><p>Every kUSD in existence, sealed or not.</p></div>
+    <div class="rv"><span class="cap">backing</span><b id="nB">…</b><p>Vault USDC divided by kUSD supply. The contract reverts any call that would take it under 100%.</p></div>
+    <div class="rv"><span class="cap">sealed in the pool</span><b id="nP">…</b><p>kUSD sitting in rings across <span id="nD">…</span> deposits.</p></div>
+  </div>
+</div></section>
+
+<section class="blk"><div class="wrap">
+  <h2>Same dollar. Different guarantees.</h2><p class="sub">Three ways to hold a dollar on-chain and the two questions that matter: who can see your payments, and who can take the money.</p>
+  <div class="cmp">
+    <div class="rv"><span class="cap">kusd · sealed</span><h4>Private</h4><div class="k"><span>payer to payee link</span><b>Hidden in a ring of up to 16</b></div><div class="k"><span>reserve</span><b>USDC in an ownerless contract</b></div><div class="k"><span>who can move the reserve</span><b>Only redeemers, 1:1</b></div><div class="k"><span>receiver needs gas</span><b>No, withdrawals can be relayed</b></div><div class="k"><span>freeze or pause</span><b>No such function</b></div></div>
+    <div class="rv"><span class="cap">plain stablecoin transfer</span><h4>Public</h4><div class="k"><span>payer to payee link</span><b>On the explorer for good</b></div><div class="k"><span>reserve</span><b>Off-chain, attested</b></div><div class="k"><span>who can move the reserve</span><b>The issuer</b></div><div class="k"><span>receiver needs gas</span><b>Yes</b></div><div class="k"><span>freeze or pause</span><b>Issuer can freeze</b></div></div>
+    <div class="rv"><span class="cap">operator-run private ledger</span><h4>Trusted</h4><div class="k"><span>payer to payee link</span><b>Hidden from the public, visible to the operator</b></div><div class="k"><span>reserve</span><b>In the operator's wallet</b></div><div class="k"><span>who can move the reserve</span><b>The operator</b></div><div class="k"><span>receiver needs gas</span><b>Depends on the operator</b></div><div class="k"><span>freeze or pause</span><b>At the operator's discretion</b></div></div>
+  </div>
+</div></section>
+
+<section class="blk" id="token"><div class="wrap">
+  <h2>Where $KORE comes in</h2><p class="sub">The protocol charges two tolls. Both are paid to one address that is fixed inside the contracts at deployment and can never be changed.</p>
+  <div class="rw">
+    <div class="rv"><span class="cap">01 · redeem toll</span><h4>0.30% on redeem</h4><p>When kUSD is redeemed the vault keeps 0.30% as surplus above full backing. Anyone can call sweep to send that surplus, and nothing else, to the toll address.</p><a href="/docs#tolls">How sweep works →</a></div>
+    <div class="rv"><span class="cap">02 · pool toll</span><h4>0.30% on claim</h4><p>Each withdrawal from the shielded pool sends 0.30% of its denomination, in kUSD, to the same toll address.</p><a href="/docs#pool">Pool mechanics →</a></div>
+    <div class="rv"><span class="cap">03 · $kore</span><h4>The buyback budget</h4><p>The toll address is the budget for buying $KORE on the open market and burning it. Its balance and every transaction it makes are public.</p><a id="sinkL" href="/docs#tolls">Toll address →</a></div>
+  </div>
+  <div class="rwbar rv"><b>Minting kUSD is <em>free</em>. Sealing it is <em>free</em>.</b><span class="cap">tolls apply on the way out only</span></div>
+</div></section>
+
+<section class="blk" id="roadmap"><div class="wrap">
+  <h2>What is built, what is next</h2>
+  <div class="road">
+    <div class="rv"><div class="ph"><span>phase 1</span><b>built</b></div><p><strong>Vault and kUSD</strong>1:1 mint and redeem against USDC with no owner, and a test suite that checks the backing after every call.</p></div>
+    <div class="rv"><div class="ph"><span>phase 2</span><b>built</b></div><p><strong>Shielded pools</strong>Rings of 16 for kUSD and for HYPE, notes you can hand over, and a relayer so a new address needs no gas.</p></div>
+    <div class="rv"><div class="ph"><span>phase 3</span><b>built</b></div><p><strong>Dark pool</strong>Sealed batch auctions between kUSD and HYPE, funded by notes, settled at one price by the contract.</p></div>
+    <div class="rv"><div class="ph"><span>phase 4</span><b>next</b></div><p><strong>$KORE</strong>The token launches on Elysium and the toll address starts its buybacks.</p></div>
+    <div class="rv"><div class="ph"><span>phase 5</span><b>after launch</b></div><p><strong>Audit and bigger rings</strong>An independent review of both contracts, then larger anonymity sets.</p></div>
+  </div>
+</div></section>
+
+<section class="blk" id="faq"><div class="wrap">
+  <h2>Questions. Answers.</h2>
+  <div class="faq">
+    <details open><summary>Who holds the USDC?</summary><p>The vault contract, and nobody else. When you mint, your USDC moves from your wallet into the vault and stays there until kUSD is redeemed. The contract has no owner and no function that sends USDC anywhere except to a redeemer, apart from sweep, which is limited to the amount the vault holds above the kUSD supply. Every redeem and sweep ends with a check that vault USDC still covers every kUSD, and the call reverts if it does not.</p></details>
+    <details><summary>What can the team do to my funds?</summary><p>Nothing. There is no admin key in any of the contracts: no pause, no freeze, no upgrade, no fee change, no rescue function. The deployer's only choice was the toll address, which is set once in the constructor. This website and its relayer hold no user funds, and every contract works without them: you can call mint, redeem, deposit, withdraw and the dark pool functions directly from any wallet or block explorer.</p></details>
+    <details><summary>What exactly is hidden?</summary><p>The link between a deposit into the pool and the withdrawal that spends it. Minting, redeeming and depositing are ordinary public transactions. A withdrawal carries a ring signature that proves it comes from one of the deposits in a ring, without showing which, and pays an address of your choosing. Amounts inside the pool are fixed denominations (10, 100, 1,000 or 10,000 kUSD) so the amount gives nothing away.</p></details>
+    <details><summary>How private is one withdrawal?</summary><p>As private as the ring it signs in. Each ring closes at 16 deposits. If you claim against a full ring you are one of 16. If you claim while the ring has 5 deposits you are one of 5, and the app shows you that number before you sign. Waiting for the ring to fill, and leaving time between sealing and claiming, both make the link harder to guess.</p></details>
+    <details><summary>How does the dark pool work?</summary><p>It is a sealed batch auction between kUSD and HYPE. You fund an order with a sealed note, so the order cannot be tied to you, and you submit only a hash of your limit price and payout address. When the batch closes, orders are opened during the next batch and the contract computes one clearing price: the price that trades the most HYPE among the revealed limits. Every filled order trades at that price, the larger side is filled pro rata, and proceeds plus anything unfilled are paid to the address inside your order. There is no operator, no price feed and no fee beyond the pool toll your note pays on the way in.</p></details>
+    <details><summary>What can others see about my dark pool order?</summary><p>When you place it: the side (buy or sell), the lot size and the batch. Not who placed it and not the price. After the batch closes: every limit price in the batch, the clearing price and each payout address, still with no link to who funded the order. The app opens your order for you in the reveal window if the page is open; an order that is never opened can be reclaimed by you, less a 1% penalty that discourages backing out after seeing the batch.</p></details>
+    <details><summary>What is a note?</summary><p>The secret key of one sealed deposit, written as text. Whoever holds the note can claim that deposit, once, to any address. You can keep it and claim later, or hand it to someone as payment. Notes are created in your browser and never sent to this site. If you lose a note, the deposit it controls cannot be recovered by anyone.</p></details>
+    <details><summary>How does a claim work without gas?</summary><p>The ring signature covers the recipient, the relayer and the relay fee, so the relayer can submit the transaction but cannot change where the money goes or how much it takes. The fee is paid out of the claimed kUSD. If you would rather not use the relayer, claim from your own wallet and pay the gas in HYPE.</p></details>
+    <details><summary>Does kUSD hold its peg?</summary><p>One kUSD always redeems for one USDC less the 0.30% toll, straight from the vault, with no queue and no approval. That puts a floor of about $0.997 under it for as long as USDC is worth a dollar. kUSD takes on USDC's own risks: if USDC lost its peg or its issuer froze the vault's balance, kUSD would follow.</p></details>
+    <details><summary>What does $KORE do?</summary><p>Tolls from redeems and pool withdrawals accrue to a single toll address fixed in the contracts. That address is the budget for buying $KORE on the market and burning it. Holding $KORE gives no claim on the vault: the USDC belongs to kUSD holders only.</p></details>
+    <details><summary>What are the risks?</summary><p>The contracts are open source and tested but have not been audited yet. A bug in any of them could lose funds. The pool's privacy depends on other people using the same ring. A lost note is a lost deposit. And kUSD inherits USDC's risks. Read the contracts, start small, and keep your notes backed up.</p></details>
+  </div>
+  <div class="last"><h2 class="big" style="margin:0 auto">Hold dollars. Keep your business yours.</h2><div class="row"><a class="b l" href="/app">Open App</a><a class="b" href="/docs">Documentation</a><span class="ca" id="ca"></span></div></div>
+</div></section>
+</div>
+
+<script type="module">
+import { chrome, LANDING, MARK, BADGE, caBar, $, api, usd, config, short } from '/common.js';
+chrome(LANDING, ['/app', 'Open app']);
+$('hb').innerHTML = BADGE(118); $('rb').innerHTML = BADGE(250, 'BACKED IN THE OPEN · SPENT IN THE DARK · BACKED IN THE OPEN · SPENT IN THE DARK · '); $('plogo').innerHTML = MARK(26) + '<span>kore</span>'; $('t1').innerHTML = MARK(84);
+document.querySelectorAll('[data-ico]').forEach((e) => (e.innerHTML = MARK(Math.round(parseFloat(getComputedStyle(e.parentNode).fontSize) * 0.8))));
+// word-by-word reveal
+const wordEls = [...document.querySelectorAll('[data-words]')];
+wordEls.forEach((el) => { [...el.childNodes].forEach((n) => { if (n.nodeType !== 3) return; const f = document.createDocumentFragment(); n.textContent.split(/(\s+)/).forEach((t) => { if (!t.trim()) return f.appendChild(document.createTextNode(t)); const s = document.createElement('span'); s.className = 'w'; s.textContent = t; f.appendChild(s); }); n.replaceWith(f); }); });
+const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 }); document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+const mq = document.querySelector('.mq'), hfoot = document.querySelector('.hfoot'), cue = document.querySelector('.cue');
+let sp = 0;
+function onScroll() {
+  const vh = innerHeight, max = document.documentElement.scrollHeight - vh, pr = max > 0 ? scrollY / max : 0;
+  $('pc').style.strokeDashoffset = 157.1 * (1 - pr); $('pt').textContent = Math.round(pr * 100) + '%'; document.body.classList.toggle('scrolled', scrollY > 30);
+  sp = Math.min(1, scrollY / vh); const fade = Math.max(0, 1 - sp * 1.7); mq.style.opacity = fade; hfoot.style.opacity = fade; cue.style.opacity = fade; $('hb').style.opacity = fade; hfoot.style.pointerEvents = fade < 0.3 ? 'none' : '';
+  for (const el of wordEls) { const r = el.getBoundingClientRect(), ws = el.querySelectorAll('.w'), p = Math.max(0, Math.min(1, (vh * 0.86 - r.top) / (r.height + vh * 0.3))); ws.forEach((w, i) => w.classList.toggle('on', i < p * ws.length * 1.15)); }
+}
+addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); onScroll();
+// fans of converging lines
+function fan(svg, n) { const id = svg.id + 'g'; let h = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dff9f1" stop-opacity="0"/><stop offset=".5" stop-color="#dff9f1" stop-opacity=".35"/><stop offset="1" stop-color="#97fce4" stop-opacity=".95"/></linearGradient></defs>`;
+  for (let i = 0; i < n; i++) { const f = i / (n - 1) - 0.5, x0 = 500 + f * 1150, d = `M${x0.toFixed(1)} -10 C${(500 + f * 760).toFixed(1)} 330 ${(500 + f * 60).toFixed(1)} 300 ${(500 + f * 26).toFixed(1)} 610`; h += `<path d="${d}" stroke="url(#${id})" opacity=".45"/><path class="p" d="${d}" stroke="#fff" style="animation-delay:${(-Math.random() * 5.5).toFixed(2)}s;animation-duration:${(4 + Math.random() * 4).toFixed(2)}s"/>`; }
+  svg.innerHTML = h; }
+fan($('fan1'), 26); fan($('fan2'), 22);
+// line-art glyphs
+const petals = (n, rx, ry) => Array.from({ length: n }, (_, i) => `<ellipse cx="42" cy="42" rx="${rx}" ry="${ry}" transform="rotate(${(180 / n) * i} 42 42)"/>`).join('');
+$('g1').innerHTML = petals(4, 36, 13) + '<circle cx="42" cy="42" r="5"/>'; $('g2').innerHTML = petals(6, 34, 20) + '<circle cx="42" cy="42" r="36"/>'; $('g3').innerHTML = petals(8, 36, 9);
+// carousel
+const USES = [['backing', '1:1 USDC vault', 'Every kUSD is matched by a USDC in one contract. The balance is public at every block.'], ['control', 'No owner key', 'No admin, pause, freeze or upgrade. The only code that moves funds is the code you can read.'], ['sender', 'Ring of 16', 'A claim proves it owns one deposit in its ring. The signature never says which one.'], ['double spend', 'Key images', 'One deposit always yields the same key image, so a second claim is refused.'], ['amount', 'Fixed denominations', '10, 100, 1,000 and 10,000 kUSD. Equal amounts make deposits in a ring interchangeable.'], ['receiver', 'Relayed claims', 'The signature locks the recipient and the fee. A relayer pays the gas and can change neither.'], ['handoff', 'Notes', 'A note is a deposit you can pass on as text. Whoever holds it claims it, once.'], ['trading', 'Sealed orders', 'Dark pool orders are funded by notes and carry only a hash of their price until the batch closes.'], ['price', 'One clearing price', 'Each batch settles at a single price computed by the contract. No feed, no operator, no front-running.']];
+$('track').innerHTML = [...USES, ...USES].map(([c, t, p]) => `<div class="orb"><span class="cap">${c}</span><h4>${t}</h4><p>${p}</p></div>`).join('');
+// numbers read from the chain
+const big = (v) => { const n = Number(v) / 1e6; return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : n.toLocaleString('en-US', { maximumFractionDigits: 0 }); };
+async function live() { try { const s = await api('/api/stats'); if (!s.live) return; $('pill').innerHTML = `Live on Elysium · block <b style="color:var(--ice);font-weight:500">${s.block.toLocaleString()}</b>`; $('nR').textContent = '$' + big(s.reserves); $('nS').textContent = big(s.supply); $('nB').textContent = (s.backing * 100).toFixed(2) + '%'; $('nP').textContent = big(s.sealed); $('nD').textContent = (s.deposits - s.withdrawals).toLocaleString(); } catch {} }
+live(); setInterval(live, 15000);
+config().then((c) => { caBar($('ca'), c.mint); const a = (id, addr) => { if (addr) $(id).innerHTML = `<a href="${c.explorer}/address/${addr}" target="_blank" rel="noopener" style="color:var(--q)">${addr}</a>`; }; a('aV', c.vault); a('aP', c.pool); if (c.sink) { $('sinkL').href = `${c.explorer}/address/${c.sink}`; $('sinkL').target = '_blank'; $('sinkL').textContent = `Toll address ${short(c.sink)} →`; } });
+
+// ---------- 3D: liquid-chrome mark ----------
+import('three').then(async (THREE) => {
+  const mouse = { x: 0, y: 0 }; addEventListener('pointermove', (e) => { mouse.x = e.clientX / innerWidth - 0.5; mouse.y = e.clientY / innerHeight - 0.5; });
+  function env(renderer, bg = 0x020a08) { const s = new THREE.Scene(); s.background = new THREE.Color(bg);
+    const panel = (c, k, w, h, p) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); s.add(m); };
+    panel(0xffffff, 9, 9, 3, [0, 9, 3]); panel(0x1fbf9c, 8, 2.4, 12, [-9, 1, 2]); panel(0x97fce4, 6, 2.4, 9, [9, -2, 3]); panel(0x3fd0e0, 5, 12, 1.6, [0, -9, 3]); panel(0xffb347, 6, 1.4, 7, [7, 5, -6]); panel(0x1fbf9c, 2.6, 7, 7, [0, 0, 11]); panel(0x0f9e80, 3, 14, 2, [0, 3, -10]);
+    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.035).texture; pm.dispose(); return t; }
+  const chromeMat = () => new THREE.MeshPhysicalMaterial({ color: 0x16463b, metalness: 1, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessRange: [180, 620], envMapIntensity: 1.5 });
+  // a flat stadium slab with a glossy bevel, like a cut bar of liquid metal
+  function slab(w, h, d) { const r = Math.min(w, h) / 2 - 0.001, s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.16, bevelSegments: 10, curveSegments: 40 }); g.center(); return g; }
+  // the K: one stem, two arms set at different depths so light slides between them
+  function mark(mat) { const g = new THREE.Group(), arm = slab(0.82, 2.75, 0.95);
+    const stem = new THREE.Mesh(slab(0.82, 4.0, 0.95), mat); stem.position.set(-1.02, 0, 0.1);
+    const up = new THREE.Mesh(arm, mat); up.position.set(0.34, 0.98, -0.16); up.rotation.z = -0.7;
+    const dn = new THREE.Mesh(arm, mat); dn.position.set(0.34, -0.98, 0.34); dn.rotation.z = 0.7;
+    g.add(stem, up, dn); g.position.x = 0.2; const o = new THREE.Group(); o.add(g); return o; }
+  function stage(canvas, fov, bg) { const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+    const scene = new THREE.Scene(); scene.environment = env(r, bg); const cam = new THREE.PerspectiveCamera(fov, 1, 0.1, 100);
+    const fit = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }; fit(); addEventListener('resize', fit);
+    let vis = true; new IntersectionObserver((e) => (vis = e[0].isIntersecting)).observe(canvas); return { r, scene, cam, fit, get vis() { return vis; } }; }
+  // hero
+  const A = stage($('gl'), 32); A.cam.position.set(0, 0, 13); const m1 = mark(chromeMat()); A.scene.add(m1);
+  // lifecycle: the mark on a pedestal with orbiting rings
+  const B = stage($('gl2'), 30, 0xa9ecd9); B.cam.position.set(0, 1.2, 15); B.cam.lookAt(0, 0.2, 0); B.r.toneMappingExposure = 1.05;
+  const m2 = mark(chromeMat()); m2.scale.setScalar(0.62); m2.position.y = 1.9; B.scene.add(m2);
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 9, 96), new THREE.MeshStandardMaterial({ color: 0xe2fff6, roughness: 0.55, metalness: 0.05, envMapIntensity: 0.5 })); ped.position.y = -4.4; B.scene.add(ped);
+  B.scene.add(new THREE.HemisphereLight(0xffffff, 0x9be8d6, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(-4, 6, 6); B.scene.add(dl);
+  const ringMat = chromeMat(); ringMat.color.set(0xffffff); ringMat.roughness = 0.04; ringMat.envMapIntensity = 1.1; const dark = env(B.r); m2.traverse((c) => { if (c.isMesh) { c.material.envMap = dark; c.material.envMapIntensity = 1.9; } }); const rings = [3.6, 4.3, 5].map((rad, i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.055, 20, 220), ringMat); t.rotation.set(1.1 + i * 0.5, i * 0.9, 0); t.position.y = 1.2; B.scene.add(t); return t; });
+  const t0 = performance.now();
+  (function loop(now) { const t = (now - t0) / 1000;
+    if (A.vis && sp < 1) { const small = innerWidth < 760 ? 0.44 : 1; m1.rotation.set(0.14 + mouse.y * 0.25 + Math.sin(t * 0.5) * 0.05, -0.62 + mouse.x * 0.5 + Math.sin(t * 0.35) * 0.22 + sp * 1.5, 0.06 + Math.sin(t * 0.4) * 0.03); const q = Math.min(1, sp / 0.55), e = q * q * (3 - 2 * q); m1.position.set(0, Math.sin(t * 0.8) * 0.12 * (1 - e) + e * 2.45 + 0.25 * (1 - e), 0); m1.scale.setScalar(small * (1 - e * 0.74)); A.r.render(A.scene, A.cam); }
+    if (B.vis) { m2.rotation.set(0.1, -0.5 + Math.sin(t * 0.3) * 0.5, 0.06); m2.position.y = 1.9 + Math.sin(t * 0.9) * 0.1; rings.forEach((r, i) => { r.rotation.x += 0.0022 * (i + 1); r.rotation.y += 0.0031 * (3 - i); }); B.r.render(B.scene, B.cam); }
+    requestAnimationFrame(loop); })(t0);
+}).catch(() => { const c = $('gl'), d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center'; d.innerHTML = MARK(Math.min(innerWidth, innerHeight) * 0.5); c.replaceWith(d); });
+</script></body></html>

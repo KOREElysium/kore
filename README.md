@@ -1,0 +1,63 @@
+# KORE
+
+A private dollar on Elysium (Hyperliquid's layer 2, chain id 99901).
+
+- **kUSD** is minted 1:1 against USDC held in `KoreVault`, a contract with no owner, no pause and no upgrade path. One kUSD redeems for one USDC less a 0.30% toll, in a single transaction.
+- **The shielded pool** (`KorePool`) takes fixed amounts of kUSD under one-time keys and pays them out against linkable ring signatures (LSAG on alt_bn128), verified on-chain with the curve precompiles. A withdrawal proves it owns one deposit in a ring of up to 16 without showing which.
+- **The dark pool** (`KoreDark`) trades kUSD against HYPE in sealed batches. An order is funded by a shielded note and carries only a hash of its limit price until the batch closes. The contract then computes one clearing price from the revealed orders and pays everyone at it. No operator, no price feed.
+- **Notes** are the secret key of one deposit as text. Hand someone a note and they can claim it to any address; a relayer can send the claim so the receiver needs no gas.
+
+The server in this repository serves the site, reads the contracts for `/api/stats`, and optionally relays withdrawals. It holds no user funds and keeps no ledger.
+
+## Layout
+
+```
+contracts/src/   KUSD.sol, KoreVault.sol, KorePool.sol (deployed for kUSD and for wrapped HYPE), KoreDark.sol
+                 (MockUSDC.sol and MockWHYPE.sol are for local chains only)
+client/          landing page, app, docs, lsag.js (the ring-signature code), abi.js
+server/index.js  static site + /api/config, /api/stats, /api/relay, /api/dark/*, and a keeper that settles batches
+scripts/         deploy.mjs and shared helpers
+test/            lsag.test.mjs (20 checks), e2e.mjs (54), dark.mjs (46), all on a local anvil chain
+```
+
+## Run
+
+Requires Node 22+ and [Foundry](https://getfoundry.sh).
+
+```
+npm install
+npm run build
+npm test
+npm run dev      # local chain + contracts + relayer + site on http://localhost:8350
+```
+
+## Deploy
+
+`SINK` is the toll address. It is written into every contract and can never be changed. `PERIOD` (default 300) is the dark pool batch length in seconds, also fixed at deployment.
+
+```
+SINK=0x... DEPLOYER_KEY=0x... node scripts/deploy.mjs          # dry run
+SINK=0x... DEPLOYER_KEY=0x... node scripts/deploy.mjs --yes    # deploys vault, both pools and the dark pool
+```
+
+The script writes `deployments/99901.json`, which the server reads on start.
+
+## Server environment
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | 8350 | HTTP port |
+| `RPC_URL` | `https://rpc.elysium.kinetiq.xyz` | Elysium RPC |
+| `CHAIN_ID` | 99901 | |
+| `VAULT_ADDR`, `POOL_ADDR`, `HYPE_POOL_ADDR`, `DARK_ADDR` | from `deployments/<chain>.json` | contract addresses |
+| `RELAYER_KEY` | unset | key of a wallet holding a little HYPE; enables `/api/relay`. It pays gas only |
+| `RELAY_FEE` | 500000 | relay fee in kUSD base units (0.50 kUSD) |
+| `RELAY_FEE_HYPE` | 20000000000000000 | relay fee for HYPE notes, in wei (0.02 HYPE) |
+| `KORE_MINT` | unset | $KORE token address shown on the site |
+| `X_URL`, `GH_URL` | unset | header and footer links |
+
+## Risks
+
+The contracts are tested but not audited. Privacy depends on the other deposits in a ring. A lost note cannot be recovered. kUSD inherits USDC's risks.
+
+MIT licence.

@@ -1,0 +1,303 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORE App · mint, seal, claim and trade in the dark</title>
+<meta name="description" content="Mint kUSD 1:1 with USDC on Elysium, seal kUSD or HYPE in the shielded pools, claim notes to any address, and trade kUSD against HYPE in the dark pool.">
+<link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Geist+Mono:wght@400&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
+<style>
+.tabs{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;padding:12px 6px;border-radius:14px;border:1px solid transparent;background:transparent;color:var(--fog);font:500 15px var(--display);cursor:pointer;transition:background .2s,color .2s}
+.tabs button:hover{color:var(--ice)}.tabs button.on{background:rgba(223,249,241,.08);color:var(--head);border-color:var(--line)}
+.pane{display:none;padding:22px 22px 26px}.pane.on{display:block}.pane>p.lead{color:var(--fog);font-size:15px;line-height:1.55;font-weight:300;margin-bottom:6px}
+.amt{position:relative}.amt input{font:500 26px var(--display);padding:16px 96px 16px 18px;letter-spacing:-.02em}.amt span{position:absolute;right:18px;top:50%;transform:translateY(-50%);font:400 12px var(--mono);color:var(--fog);letter-spacing:.1em}
+.amt button{position:absolute;right:70px;top:50%;transform:translateY(-50%);background:none;border:1px solid var(--line2);color:var(--fog);border-radius:999px;font:400 10px var(--mono);letter-spacing:.1em;padding:4px 9px;cursor:pointer}.amt button:hover{color:var(--ice)}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font:400 12.5px var(--mono);color:var(--fog)}.kv b{color:var(--ice);font-weight:400;text-align:right;word-break:break-all}.kv:last-of-type{border-bottom:0}
+.go{width:100%;margin-top:18px;padding:16px}
+.den{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.den button{padding:16px 6px 12px;border-radius:16px;border:1px solid var(--line2);background:rgba(223,249,241,.03);color:var(--ice);cursor:pointer;font:500 20px var(--display);letter-spacing:-.02em;transition:border-color .2s,background .2s}
+.den button small{display:block;margin-top:8px;font:400 10px var(--mono);letter-spacing:.08em;color:var(--fog)}.den button.on{border-color:var(--hi);background:rgba(80,227,194,.12)}
+.den i{display:block;height:3px;border-radius:3px;background:var(--iron);margin-top:8px;overflow:hidden}.den i u{display:block;height:100%;background:var(--hi)}
+.notebox{margin-top:16px;border:1px dashed var(--hi);border-radius:16px;padding:16px;background:rgba(80,227,194,.06)}.notebox code{display:block;font:400 12px/1.6 var(--mono);word-break:break-all;color:var(--head);margin:8px 0 12px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--fog);margin-top:12px;cursor:pointer;text-transform:none;letter-spacing:0;font-family:var(--display)}.chk input{width:auto;margin-top:3px;accent-color:var(--hi)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{padding:12px;border-radius:14px;border:1px solid var(--line2);background:transparent;color:var(--fog);cursor:pointer;font:500 14px var(--display)}.seg button.on{border-color:var(--hi);color:var(--head);background:rgba(80,227,194,.1)}.seg button:disabled{opacity:.35;cursor:not-allowed}
+.anon{display:flex;gap:4px;margin:6px 0 2px}.anon i{flex:1;height:22px;border-radius:5px;background:var(--iron)}.anon i.f{background:linear-gradient(180deg,var(--hi2),var(--hi))}
+.side .panel+.panel{margin-top:20px}.nt{padding:14px 20px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}.nt:last-child{border-bottom:0}.nt b{font:500 17px var(--display)}.nt small{font:400 11px var(--mono);color:var(--fog)}
+.nt .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.mini{font:400 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line2);background:none;color:var(--ice);padding:6px 10px;border-radius:999px;cursor:pointer}.mini:hover{border-color:var(--hi)}
+.empty{padding:22px 20px;color:var(--fog);font-size:14px;font-weight:300}
+.banner{border:1px solid var(--line2);border-radius:16px;padding:14px 18px;margin-bottom:20px;font:400 12.5px var(--mono);color:var(--fog)}
+.busy{pointer-events:none;opacity:.6}
+.phase{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}.phase div{border:1px solid var(--line);border-radius:14px;padding:12px 14px}.phase span{display:block;font:400 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fog)}.phase b{display:block;font:500 22px var(--display);margin-top:6px;letter-spacing:-.02em}
+</style></head><body>
+<main class="app wrap">
+  <div class="pagehead"><h1>App</h1><div class="row"><span class="tag" id="net">Elysium</span><button class="btn solid" id="connect">Connect wallet</button></div></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="stats" style="margin-bottom:20px">
+    <div><span>USDC in the vault</span><b id="sR">…</b></div><div><span>kUSD supply</span><b id="sS">…</b></div><div><span>Backing</span><b id="sB">…</b></div><div><span>Sealed in the pool</span><b id="sP">…</b></div>
+  </div>
+  <div class="grid2">
+    <div class="panel" id="work">
+      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button></div>
+
+      <div class="pane on" id="p-mint">
+        <p class="lead">Send USDC to the vault and receive the same amount of kUSD. No toll on the way in.</p>
+        <label for="mA">You pay</label><div class="amt"><input id="mA" inputmode="decimal" placeholder="0.00" autocomplete="off"><button data-max="usdc" data-for="mA">max</button><span>USDC</span></div>
+        <div style="margin-top:14px"><div class="kv"><span>You receive</span><b id="mO">0.00 kUSD</b></div><div class="kv"><span>Rate</span><b>1 USDC = 1 kUSD</b></div><div class="kv"><span>Goes to</span><b id="mV">the vault contract</b></div></div>
+        <button class="btn solid go" id="mGo">Mint kUSD</button>
+      </div>
+
+      <div class="pane" id="p-redeem">
+        <p class="lead">Burn kUSD and receive USDC straight from the vault, in the same transaction.</p>
+        <label for="rA">You burn</label><div class="amt"><input id="rA" inputmode="decimal" placeholder="0.00" autocomplete="off"><button data-max="kusd" data-for="rA">max</button><span>kUSD</span></div>
+        <div style="margin-top:14px"><div class="kv"><span>You receive</span><b id="rO">0.00 USDC</b></div><div class="kv"><span>Redeem toll</span><b id="rT">0.30%</b></div><div class="kv"><span>Vault holds</span><b id="rV">…</b></div></div>
+        <button class="btn solid go" id="rGo">Redeem for USDC</button>
+      </div>
+
+      <div class="pane" id="p-seal">
+        <p class="lead">Deposit a fixed amount into a shielded pool. You get a note: the only key that can claim it, or trade it in the dark pool.</p>
+        <label>Asset</label><div class="seg" id="zAsset"><button data-a="usd" class="on">kUSD</button><button data-a="hype">HYPE</button></div>
+        <label>Amount</label><div class="den" id="den"></div>
+        <div style="margin-top:14px"><div class="kv"><span>Ring you join</span><b id="zR">…</b></div><div class="kv"><span>Deposits already in it</span><b id="zC">…</b></div><div class="kv"><span>Toll to seal</span><b>none</b></div></div>
+        <div class="notebox" id="zBox" hidden><span class="cap">your note · save it before you continue</span><code id="zNote"></code><div class="row"><button class="mini" id="zCopy">Copy note</button><button class="mini" id="zLink">Copy pay link</button></div>
+          <label class="chk"><input type="checkbox" id="zOk"><span>I have saved this note. I understand that nobody can recover the deposit without it.</span></label></div>
+        <button class="btn solid go" id="zGo">Create note</button>
+      </div>
+
+      <div class="pane" id="p-claim">
+        <p class="lead">Paste a note to claim it to any address. The claim cannot be linked to the deposit behind it.</p>
+        <label for="cN">Note</label><textarea id="cN" rows="2" placeholder="kore-note-…" spellcheck="false"></textarea>
+        <div id="cInfo" hidden style="margin-top:14px">
+          <div class="kv"><span>Deposit</span><b id="cD"></b></div><div class="kv"><span>Hidden among</span><b id="cK"></b></div><div class="anon" id="cBar"></div>
+          <label for="cTo">Pay to</label><input id="cTo" placeholder="0x… any Elysium address" spellcheck="false" autocomplete="off">
+          <label>Send with</label><div class="seg"><button id="cRel" class="on">Relayer<br><small class="mono" id="cRelFee" style="font-size:10px;color:var(--fog)"></small></button><button id="cOwn">My wallet<br><small class="mono" style="font-size:10px;color:var(--fog)">you pay gas in HYPE</small></button></div>
+          <div style="margin-top:14px"><div class="kv"><span>Pool toll</span><b id="cT"></b></div><div class="kv"><span>Recipient receives</span><b id="cO"></b></div></div>
+        </div>
+        <button class="btn solid go" id="cGo">Check note</button>
+      </div>
+
+      <div class="pane" id="p-trade">
+        <p class="lead">Trade kUSD against HYPE in sealed batches. Your order is funded by a note, so nobody sees who placed it, and its price stays hidden until the batch closes. Everyone filled in a batch gets the same price.</p>
+        <div class="phase"><div><span>Batch</span><b id="tB">…</b></div><div><span>Closes in</span><b id="tC">…</b></div><div><span>Orders in it</span><b id="tO">…</b></div></div>
+        <label>Side</label><div class="seg" id="tSide"><button data-s="buy" class="on">Buy HYPE<br><small class="mono" style="font-size:10px;color:var(--fog)">spend a kUSD note</small></button><button data-s="sell">Sell HYPE<br><small class="mono" style="font-size:10px;color:var(--fog)">spend a HYPE note</small></button></div>
+        <label for="tN">Note to trade</label><textarea id="tN" rows="2" placeholder="kore-note-…  (or press “trade” on a note at the right)" spellcheck="false"></textarea>
+        <label for="tP" id="tPl">Highest price you will pay</label><div class="amt"><input id="tP" inputmode="decimal" placeholder="0.00" autocomplete="off"><span style="right:18px">kUSD / HYPE</span></div>
+        <label for="tTo">Send proceeds to</label><input id="tTo" placeholder="0x… a fresh address is best" spellcheck="false" autocomplete="off">
+        <div style="margin-top:14px"><div class="kv"><span>Goes into the batch</span><b id="tIn">…</b></div><div class="kv"><span>If filled at your limit</span><b id="tOut">…</b></div><div class="kv"><span>Last clearing price</span><b id="tL">…</b></div></div>
+        <button class="btn solid go" id="tGo">Place sealed order</button>
+        <p class="lead" style="margin-top:14px;font-size:13px">After the batch closes your order must be opened within one batch. This page does it for you if it is open; otherwise come back in time. An order that is not opened can be reclaimed less 1%.</p>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel"><div class="hd"><span>Your wallet</span><span id="wA">not connected</span></div>
+        <div style="padding:8px 20px 14px"><div class="kv"><span>USDC</span><b id="wU">…</b></div><div class="kv"><span>kUSD</span><b id="wK">…</b></div><div class="kv"><span>HYPE</span><b id="wH">…</b></div></div></div>
+      <div class="panel"><div class="hd"><span>Notes on this device</span><span id="nC">0</span></div><div id="notes"><div class="empty">Notes you create here are kept in this browser only. Back them up: clearing site data deletes them.</div></div></div>
+      <div class="panel"><div class="hd"><span>Your dark pool orders</span><span id="oC">0</span></div><div id="orders"><div class="empty">Orders you place here appear with their status. The price and recipient are kept in this browser until the batch closes.</div></div></div>
+      <div class="panel"><div class="hd"><span>Contracts</span><span>no owner · no pause</span></div>
+        <div style="padding:8px 20px 14px"><div class="kv"><span>Vault</span><b id="aV">…</b></div><div class="kv"><span>kUSD</span><b id="aK">…</b></div><div class="kv"><span>kUSD pool</span><b id="aP">…</b></div><div class="kv"><span>HYPE pool</span><b id="aH">…</b></div><div class="kv"><span>Dark pool</span><b id="aD">…</b></div><div class="kv"><span>USDC</span><b id="aU">…</b></div></div></div>
+    </div>
+  </div>
+</main>
+<script src="/vendor/ethers.umd.min.js"></script>
+<script type="module">
+import { chrome, $, api, usd, short, toast, copy, config } from '/common.js';
+import * as L from '/lsag.js';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
+chrome();
+const E = window.ethers, cfg = await config(), ready = !!(cfg.vault && cfg.pool && cfg.kusd), hasDark = !!(cfg.dark && cfg.hypePool && cfg.whype);
+const ro = ready ? new E.JsonRpcProvider(cfg.rpcUrl, cfg.chainId, { staticNetwork: true }) : null;
+const C = (addr, abi, p = ro) => new E.Contract(addr, abi, p);
+const coder = E.AbiCoder.defaultAbiCoder();
+const hash5 = (m, a, b, c, d) => BigInt(E.keccak256(coder.encode(['bytes32', 'uint256', 'uint256', 'uint256', 'uint256'], [E.toBeHex(m, 32), a, b, c, d])));
+const parse = (v, dp = 6) => { try { const s = String(v).replace(/,/g, '').trim(); return s && new RegExp('^\\d*\\.?\\d{0,' + dp + '}$').test(s) ? E.parseUnits(s, dp) : 0n; } catch { return 0n; } };
+const err = (e) => toast(e?.reason || e?.shortMessage || e?.info?.error?.message || e?.message || 'something went wrong', true);
+// the two shielded assets
+const AS = { usd: { sym: 'kUSD', dp: 6, pool: cfg.pool, token: cfg.kusd, fee: BigInt(cfg.relayFee || 0), def: 100_000_000n }, hype: { sym: 'HYPE', dp: 18, pool: cfg.hypePool, token: cfg.whype, fee: BigInt(cfg.relayFeeHype || 0), def: 10n ** 18n } };
+const fmt = (v, a, max = 4) => { const n = Number(E.formatUnits(v, AS[a].dp)); return n.toLocaleString('en-US', { maximumFractionDigits: a === 'usd' ? 2 : max }) + ' ' + AS[a].sym; };
+const lots = (v, a) => Number(E.formatUnits(v, AS[a].dp)).toLocaleString('en-US', { maximumFractionDigits: 2 });
+let account = '', signer = null, bal = { usdc: 0n, kusd: 0n, hype: 0n, whype: 0n }, stats = { live: false }, asset = 'usd', denom = AS.usd.def, found = null, mode = cfg.relayer ? 'rel' : 'own', pendingNote = null, side = 'buy', skew = 0;
+
+if (!ready) { $('banner').hidden = false; $('banner').textContent = 'The KORE contracts are not connected to this server yet. Balances and actions appear here as soon as the contract addresses are set.'; }
+const link = (a) => (a ? `<a href="${cfg.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${short(a, 8)}</a>` : 'not set');
+for (const [id, a] of [['aV', cfg.vault], ['aK', cfg.kusd], ['aP', cfg.pool], ['aH', cfg.hypePool], ['aD', cfg.dark], ['aU', cfg.usdc]]) $(id).innerHTML = link(a);
+$('net').textContent = `${cfg.network || 'Elysium'} · ${cfg.chainId}`; if (cfg.vault) $('mV').innerHTML = link(cfg.vault);
+if (!hasDark) { document.querySelector('[data-a=hype]').disabled = true; document.querySelector('[data-t=trade]').style.display = 'none'; }
+
+// ---- tabs -------------------------------------------------------------------
+const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade'];
+function tab(t) { document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t)); }
+document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { tab(b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }));
+function route() { const h = location.hash.slice(1); if (h.startsWith('note=')) { tab('claim'); $('cN').value = decodeURIComponent(h.slice(5)); history.replaceState(null, '', '/app#claim'); check(); } else if (TABS.includes(h)) tab(h); }
+
+// ---- wallet -----------------------------------------------------------------
+async function connect() {
+  if (!window.ethereum) return toast('No wallet found. Install MetaMask or Rabby, then reload.', true);
+  try {
+    await window.ethereum.request({ method: 'eth_requestAccounts' });
+    try { await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: cfg.chainHex }] }); }
+    catch (e) { if (e.code === 4902 || /unrecognized|not been added/i.test(e.message || '')) await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{ chainId: cfg.chainHex, chainName: cfg.network, nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 }, rpcUrls: [cfg.rpcUrl], blockExplorerUrls: [cfg.explorer] }] }); else throw e; }
+    signer = await new E.BrowserProvider(window.ethereum).getSigner(); account = await signer.getAddress();
+    $('connect').textContent = short(account); $('wA').textContent = short(account); if (!$('cTo').value) $('cTo').value = account; refresh();
+  } catch (e) { err(e); }
+}
+$('connect').onclick = connect;
+window.ethereum?.on?.('accountsChanged', () => location.reload()); window.ethereum?.on?.('chainChanged', () => location.reload());
+const need = async () => { if (!ready) { toast('Contracts are not connected yet', true); return false; } if (!signer) await connect(); return !!signer; };
+
+// ---- reads ------------------------------------------------------------------
+async function refresh() {
+  try { stats = await api('/api/stats'); if (stats.chainTime) skew = stats.chainTime - Math.floor(stats.at / 1000); } catch {}
+  if (stats.live) { $('sR').textContent = '$' + usd(stats.reserves); $('sS').textContent = usd(stats.supply); $('sB').textContent = (stats.backing * 100).toFixed(2) + '%'; $('sP').textContent = usd(stats.sealed, 0); $('rV').textContent = usd(stats.reserves) + ' USDC'; $('rT').textContent = (stats.redeemBps / 100).toFixed(2) + '%'; drawDen(); drawTrade(); }
+  if (ready && account) { try { [bal.usdc, bal.kusd, bal.hype, bal.whype] = await Promise.all([C(cfg.usdc, ERC20_ABI).balanceOf(account), C(cfg.kusd, ERC20_ABI).balanceOf(account), ro.getBalance(account), hasDark ? C(cfg.whype, ERC20_ABI).balanceOf(account) : 0n]); $('wU').textContent = usd(bal.usdc); $('wK').textContent = usd(bal.kusd); $('wH').textContent = lots(bal.hype + bal.whype, 'hype'); } catch {} }
+  tickOrders();
+}
+const ringsOf = (a) => (a === 'hype' ? stats.hype?.rings : stats.rings) || [];
+function drawDen() {
+  const rs = ringsOf(asset), size = stats.ringSize || 16; if (!rs.length) return; if (!rs.some((r) => BigInt(r.denom) === denom)) denom = BigInt(rs[Math.min(1, rs.length - 1)].denom);
+  $('den').innerHTML = rs.map((r) => `<button data-d="${r.denom}" class="${BigInt(r.denom) === denom ? 'on' : ''}">${lots(r.denom, asset)}<small>${r.filled}/${size} in ring</small><i><u style="width:${(r.filled / size) * 100}%"></u></i></button>`).join('');
+  $('den').querySelectorAll('button').forEach((b) => (b.onclick = () => { denom = BigInt(b.dataset.d); resetSeal(); drawDen(); }));
+  const cur = rs.find((r) => BigInt(r.denom) === denom); if (cur) { $('zR').textContent = `${fmt(denom, asset)} · ring #${cur.ring}`; $('zC').textContent = `${cur.filled} of ${size}`; }
+}
+document.querySelectorAll('#zAsset button').forEach((b) => (b.onclick = () => { if (b.disabled) return; asset = b.dataset.a; denom = AS[asset].def; document.querySelectorAll('#zAsset button').forEach((x) => x.classList.toggle('on', x === b)); resetSeal(); drawDen(); }));
+
+// ---- mint / redeem ----------------------------------------------------------
+$('mA').oninput = () => ($('mO').textContent = usd(parse($('mA').value)) + ' kUSD');
+$('rA').oninput = () => { const a = parse($('rA').value), t = (a * BigInt(stats.redeemBps || 30)) / 10000n; $('rO').textContent = usd(a - t) + ' USDC'; };
+document.querySelectorAll('[data-max]').forEach((b) => (b.onclick = () => { const i = $(b.dataset.for); i.value = E.formatUnits(bal[b.dataset.max], 6); i.oninput(); }));
+async function approve(token, spender, amount) { const t = C(token, ERC20_ABI, signer); if ((await t.allowance(account, spender)) >= amount) return; toast('Approve in your wallet'); await (await t.approve(spender, amount)).wait(); }
+async function run(btn, fn) { const el = $('work'); el.classList.add('busy'); const label = btn.textContent; btn.textContent = 'Working…'; try { await fn(); } catch (e) { err(e); } finally { el.classList.remove('busy'); btn.textContent = btn.dataset.label || label; delete btn.dataset.label; refresh(); } }
+$('mGo').onclick = async () => { if (!(await need())) return; const a = parse($('mA').value); if (a <= 0n) return toast('Enter an amount', true); if (a > bal.usdc) return toast('Not enough USDC', true);
+  run($('mGo'), async () => { await approve(cfg.usdc, cfg.vault, a); toast('Confirm the mint in your wallet'); const tx = await C(cfg.vault, VAULT_ABI, signer).mint(a, account); await tx.wait(); toast(`Minted ${usd(a)} kUSD`); $('mA').value = ''; $('mA').oninput(); }); };
+$('rGo').onclick = async () => { if (!(await need())) return; const a = parse($('rA').value); if (a <= 0n) return toast('Enter an amount', true); if (a > bal.kusd) return toast('Not enough kUSD', true);
+  run($('rGo'), async () => { toast('Confirm the redeem in your wallet'); const tx = await C(cfg.vault, VAULT_ABI, signer).redeem(a, account); await tx.wait(); toast(`Redeemed ${usd(a)} kUSD`); $('rA').value = ''; $('rA').oninput(); }); };
+
+// ---- notes kept in this browser ------------------------------------------------
+const KEY = 'kore_notes_' + cfg.chainId + '_' + (cfg.pool || '').toLowerCase();
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }, save = (a) => localStorage.setItem(KEY, JSON.stringify(a));
+const payLink = (n) => `${location.origin}/app#note=${n}`;
+// find which pool a note sits in
+async function locate(x) { const p = L.pubOf(x);
+  for (const a of hasDark ? ['usd', 'hype'] : ['usd']) { const pool = C(AS[a].pool, POOL_ABI), loc = await pool.locate(p[0], p[1]); if (!loc[0]) continue;
+    const r = await pool.ring(loc[1], loc[2]), h = [r.hx, r.hy], image = L.imageOf(x, h);
+    return { x, asset: a, denom: loc[1], ringId: loc[2], k: r.xs.length, ring: r.xs.map((v, i) => [v, r.ys[i]]), h, image, spent: await pool.isSpent(image[0], image[1]) }; }
+  return null; }
+async function drawNotes() {
+  const a = load(); $('nC').textContent = a.length; if (!a.length) return;
+  $('notes').innerHTML = a.map((n, i) => { const as = n.asset || 'usd'; return `<div class="nt"><div><b>${fmt(n.denom, as)}</b><br><small>${new Date(n.at).toLocaleString()} · <span id="ns${i}">${n.status}</span></small></div><div class="acts"><button class="mini" data-c="${i}">copy</button><button class="mini" data-u="${i}">claim</button>${hasDark ? `<button class="mini" data-t="${i}">trade</button>` : ''}<button class="mini" data-x="${i}">forget</button></div></div>`; }).join('');
+  $('notes').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copy(a[b.dataset.c].note, 'note')));
+  $('notes').querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => { tab('claim'); $('cN').value = a[b.dataset.u].note; check(); }));
+  $('notes').querySelectorAll('.acts [data-t]').forEach((b) => (b.onclick = () => { const n = a[b.dataset.t]; tab('trade'); setSide((n.asset || 'usd') === 'usd' ? 'buy' : 'sell'); $('tN').value = n.note; drawTrade(); }));
+  $('notes').querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { const n = a[b.dataset.x]; if (!/claimed|traded/.test(n.status) && !confirm('Forget this note? If you have no other copy, its funds can never be claimed.')) return; save(load().filter((v) => v.note !== n.note)); drawNotes(); if (!load().length) location.reload(); }));
+  if (!ready) return;
+  a.forEach(async (n, i) => { try { const f = await locate(L.decodeNote(n.note)); const s = !f ? 'not sealed yet' : f.spent ? (n.status === 'traded' ? 'traded' : 'claimed') : `sealed · ring #${f.ringId} · ${f.k} deposits`;
+    if ($('ns' + i)) $('ns' + i).textContent = s; const st = s.startsWith('sealed') ? 'sealed' : s; if (st !== n.status) { const all = load(), m = all.find((v) => v.note === n.note); if (m) { m.status = st; save(all); } } } catch {} });
+}
+
+// ---- seal -------------------------------------------------------------------
+function resetSeal() { pendingNote = null; $('zBox').hidden = true; $('zOk').checked = false; $('zGo').textContent = 'Create note'; }
+$('zCopy').onclick = () => copy(pendingNote, 'note'); $('zLink').onclick = () => copy(payLink(pendingNote), 'pay link');
+$('zGo').onclick = async () => {
+  if (!(await need())) return; const as = asset, dn = denom, have = as === 'usd' ? bal.kusd : bal.whype + bal.hype;
+  if (!pendingNote) { if (dn > have) return toast(as === 'usd' ? `You need ${fmt(dn, as)}. Mint some first.` : `You need ${fmt(dn, as)} in this wallet.`, true);
+    pendingNote = L.encodeNote(L.randScalar()); const all = load(); all.unshift({ note: pendingNote, asset: as, denom: dn.toString(), at: Date.now(), status: 'not sealed yet' }); save(all); drawNotes();
+    $('zNote').textContent = pendingNote; $('zBox').hidden = false; $('zGo').textContent = `Seal ${fmt(dn, as)}`; return; }
+  if (!$('zOk').checked) return toast('Save the note and tick the box first', true);
+  const note = pendingNote, x = L.decodeNote(note), p = L.pubOf(x); $('zGo').dataset.label = 'Create note';
+  run($('zGo'), async () => {
+    if (as === 'hype' && bal.whype < dn) { toast('Confirm wrapping HYPE in your wallet'); await (await C(cfg.whype, WHYPE_ABI, signer).deposit({ value: dn - bal.whype })).wait(); }
+    await approve(AS[as].token, AS[as].pool, dn); toast('Confirm the deposit in your wallet'); const tx = await C(AS[as].pool, POOL_ABI, signer).deposit(dn, p[0], p[1]); await tx.wait(); toast('Sealed. Your note is the key.'); resetSeal(); drawNotes(); });
+};
+
+// ---- claim ------------------------------------------------------------------
+function setMode(m) { mode = m; $('cRel').classList.toggle('on', m === 'rel'); $('cOwn').classList.toggle('on', m === 'own'); drawClaim(); }
+$('cRel').onclick = () => cfg.relayer && setMode('rel'); $('cOwn').onclick = () => setMode('own');
+if (!cfg.relayer) { $('cRel').disabled = true; $('cRelFee').textContent = 'not offered by this server'; }
+function drawClaim() { if (!found) return; const a = found.asset, toll = (found.denom * BigInt(stats.poolBps ?? 30)) / 10000n, fee = mode === 'rel' ? AS[a].fee : 0n, size = stats.ringSize || 16;
+  if (cfg.relayer) $('cRelFee').textContent = `fee ${fmt(AS[a].fee, a)} · no gas needed`;
+  $('cD').textContent = `${fmt(found.denom, a)} · ring #${found.ringId}`; $('cK').textContent = found.k === 1 ? '1 deposit: this claim would be linkable' : `${found.k} deposits`;
+  $('cBar').innerHTML = Array.from({ length: size }, (_, i) => `<i class="${i < found.k ? 'f' : ''}"></i>`).join(''); $('cT').textContent = fmt(toll, a); $('cO').textContent = fmt(found.denom - toll - fee, a) + (a === 'hype' ? ' (wrapped)' : ''); }
+$('cN').oninput = () => { found = null; $('cInfo').hidden = true; $('cGo').textContent = 'Check note'; };
+async function check() {
+  if (!ready) return toast('Contracts are not connected yet', true);
+  let x; try { x = L.decodeNote($('cN').value); } catch (e) { return toast(e.message, true); }
+  try { const f = await locate(x); if (!f) return toast('This note has not been sealed in a pool on this chain', true); if (f.spent) return toast('This note has already been used', true);
+    found = f; $('cInfo').hidden = false; $('cGo').textContent = 'Claim'; if (account && !$('cTo').value) $('cTo').value = account; drawClaim();
+  } catch (e) { err(e); }
+}
+// sign a withdrawal of `f` to `to`, optionally bound to a memo (a dark pool order)
+function signFor(f, to, rel, fee, memo = ZERO_MEMO) { const m = BigInt(E.keccak256(coder.encode(WITHDRAW_TYPES, [cfg.chainId, AS[f.asset].pool, f.denom, f.ringId, f.k, to, rel, fee, memo]))); return L.sign({ m, x: f.x, ring: f.ring, h: f.h, hash5 }); }
+const sigBody = (f, fee, sig) => ({ denom: f.denom.toString(), ringId: f.ringId.toString(), k: String(f.k), fee: fee.toString(), c0: sig.c0.toString(), s: sig.s.map(String), image: sig.image.map(String) });
+$('cGo').onclick = async () => {
+  if (!found) return check();
+  const to = $('cTo').value.trim(); if (!E.isAddress(to)) return toast('Enter the address to pay', true);
+  if (mode === 'own' && !(await need())) return;
+  $('cGo').dataset.label = 'Check note';
+  run($('cGo'), async () => {
+    const f = found, rel = mode === 'rel' ? cfg.relayer : E.ZeroAddress, fee = mode === 'rel' ? AS[f.asset].fee : 0n;
+    await new Promise((r) => setTimeout(r, 30)); const sig = signFor(f, to, rel, fee);
+    if (mode === 'rel') { const r = await api('/api/relay', { ...sigBody(f, fee, sig), asset: f.asset, to }); if (r.error) throw new Error(r.error); await ro.waitForTransaction(r.tx); }
+    else { toast('Confirm the claim in your wallet'); await (await C(AS[f.asset].pool, POOL_ABI, signer).withdraw(f.denom, f.ringId, f.k, to, rel, fee, sig.c0, sig.s, sig.image, ZERO_MEMO)).wait(); }
+    toast(`Claimed to ${short(to)}`); found = null; $('cInfo').hidden = true; $('cN').value = ''; drawNotes();
+  });
+};
+
+// ---- dark pool --------------------------------------------------------------
+const OKEY = 'kore_orders_' + cfg.chainId + '_' + (cfg.dark || '').toLowerCase();
+const loadO = () => { try { return JSON.parse(localStorage.getItem(OKEY) || '[]'); } catch { return []; } }, saveO = (a) => localStorage.setItem(OKEY, JSON.stringify(a));
+const chainNow = () => Math.floor(Date.now() / 1000) + skew, mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const price = (p) => (Number(p) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 4 });
+function setSide(s) { side = s; document.querySelectorAll('#tSide button').forEach((b) => b.classList.toggle('on', b.dataset.s === s)); $('tPl').textContent = s === 'buy' ? 'Highest price you will pay' : 'Lowest price you will accept'; drawTrade(); }
+document.querySelectorAll('#tSide button').forEach((b) => (b.onclick = () => setSide(b.dataset.s)));
+function drawTrade() {
+  const d = stats.dark; if (!d) return; const cur = Math.floor(chainNow() / d.period);
+  $('tB').textContent = '#' + cur; $('tC').textContent = mmss((cur + 1) * d.period - chainNow()); $('tO').textContent = cur === d.batch ? `${d.open.buys} buy · ${d.open.sells} sell` : '0 buy · 0 sell'; $('tL').textContent = d.lastPrice !== '0' ? price(d.lastPrice) + ' kUSD / HYPE' : 'no batch has traded yet';
+  const a = side === 'buy' ? 'usd' : 'hype', lim = parse($('tP').value), n = load().find((v) => v.note === $('tN').value.trim().toLowerCase()), dn = n && (n.asset || 'usd') === a ? BigInt(n.denom) : null;
+  if (!dn) { $('tIn').textContent = `a sealed ${AS[a].sym} note`; $('tOut').textContent = '…'; return; }
+  const net = dn - (dn * BigInt(stats.poolBps ?? 30)) / 10000n - (cfg.relayer ? AS[a].fee : 0n); $('tIn').textContent = fmt(net, a);
+  $('tOut').textContent = lim > 0n ? (side === 'buy' ? fmt((net * 10n ** 18n) / lim, 'hype') : fmt((net * lim) / 10n ** 18n, 'usd')) + ' or better' : 'enter a price';
+}
+$('tP').oninput = drawTrade; $('tN').oninput = drawTrade; setInterval(() => { if (stats.dark) { drawTrade(); drawOrders(); } }, 1000);
+$('tGo').onclick = async () => {
+  if (!hasDark) return toast('The dark pool is not connected yet', true);
+  let x; try { x = L.decodeNote($('tN').value); } catch (e) { return toast(e.message, true); }
+  const limit = parse($('tP').value), to = $('tTo').value.trim(); if (limit <= 0n) return toast('Enter your limit price', true); if (!E.isAddress(to)) return toast('Enter the address for the proceeds', true);
+  const useRel = !!cfg.relayer; if (!useRel && !(await need())) return;
+  run($('tGo'), async () => {
+    const f = await locate(x); if (!f) throw new Error('This note has not been sealed in a pool on this chain'); if (f.spent) throw new Error('This note has already been used');
+    const buy = f.asset === 'usd'; if (buy !== (side === 'buy')) throw new Error(side === 'buy' ? 'Buying HYPE needs a kUSD note' : 'Selling HYPE needs a HYPE note');
+    const salt = E.hexlify(crypto.getRandomValues(new Uint8Array(32))), commitment = E.keccak256(coder.encode(['uint256', 'address', 'bytes32'], [limit, to, salt]));
+    const rel = useRel ? cfg.relayer : E.ZeroAddress, fee = useRel ? AS[f.asset].fee : 0n, o = { key: commitment, buy, asset: f.asset, denom: f.denom.toString(), limit: limit.toString(), recipient: to, salt, at: Date.now(), status: 'placing' };
+    const all = loadO(); all.unshift(o); saveO(all); // the secret is saved before anything is sent
+    await new Promise((r) => setTimeout(r, 30)); const sig = signFor(f, cfg.dark, rel, fee, commitment); let hash;
+    if (useRel) { const r = await api('/api/dark/place', { ...sigBody(f, fee, sig), buy, commitment }); if (r.error) { saveO(loadO().filter((v) => v.key !== commitment)); throw new Error(r.error); } hash = r.tx; }
+    else { toast('Confirm the order in your wallet'); hash = (await C(cfg.dark, DARK_ABI, signer).place(buy, f.denom, f.ringId, f.k, rel, fee, sig.c0, sig.s, sig.image, commitment)).hash; }
+    const rc = await ro.waitForTransaction(hash), iface = new E.Interface(DARK_ABI); let id = null, batch = null;
+    for (const lg of rc.logs) { try { const ev = iface.parseLog(lg); if (ev?.name === 'Placed' && ev.args.commitment === commitment) { id = Number(ev.args.id); batch = Number(ev.args.batch); } } catch {} }
+    const after = loadO(), mine = after.find((v) => v.key === commitment); if (mine) { mine.id = id; mine.batch = batch; mine.status = 'sealed'; saveO(after); }
+    const ns = load(), nn = ns.find((v) => v.note === L.encodeNote(x)); if (nn) { nn.status = 'traded'; save(ns); }
+    toast('Order placed. Its price stays hidden until the batch closes.'); $('tN').value = ''; drawOrders(); drawNotes();
+  });
+};
+function drawOrders() {
+  const a = loadO(), d = stats.dark; $('oC').textContent = a.length; if (!a.length || !d) return; const cur = Math.floor(chainNow() / d.period);
+  $('orders').innerHTML = a.map((o, i) => { let s = o.status;
+    if (o.status === 'sealed' && o.batch != null) s = cur <= o.batch ? `sealed · batch closes in ${mmss((o.batch + 1) * d.period - chainNow())}` : cur === o.batch + 1 ? 'opening…' : 'missed its window';
+    if (o.status === 'revealed') s = cur < o.batch + 2 ? `opened · settles in ${mmss((o.batch + 2) * d.period - chainNow())}` : 'settling…';
+    return `<div class="nt"><div><b>${o.buy ? 'Buy' : 'Sell'} HYPE · ${fmt(o.denom, o.asset)}</b><br><small>limit ${price(o.limit)} · ${s}</small></div><div class="acts">${o.status === 'sealed' && o.batch != null && cur >= o.batch + 2 ? `<button class="mini" data-r="${i}">reclaim</button>` : ''}${/filled|returned|reclaimed/.test(o.status) ? `<button class="mini" data-f="${i}">clear</button>` : ''}</div></div>`; }).join('');
+  $('orders').querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { const k = a[b.dataset.f].key; saveO(loadO().filter((v) => v.key !== k)); if (!loadO().length) location.reload(); else drawOrders(); }));
+  $('orders').querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => reclaim(a[b.dataset.r])));
+}
+const setO = (key, patch) => { const all = loadO(), m = all.find((v) => v.key === key); if (m) { Object.assign(m, patch); saveO(all); } };
+async function sendDark(path, fn, args, body) { if (cfg.relayer) { const r = await api(path, body); if (r.error) throw new Error(r.error); return ro.waitForTransaction(r.tx); } if (!(await need())) throw new Error('connect a wallet to continue'); return (await C(cfg.dark, DARK_ABI, signer)[fn](...args)).wait(); }
+async function reclaim(o) { try { await sendDark('/api/dark/reclaim', 'reclaim', [o.id, o.limit, o.recipient, o.salt], { id: String(o.id), limit: o.limit, recipient: o.recipient, salt: o.salt }); setO(o.key, { status: 'reclaimed less 1%' }); toast('Reclaimed'); drawOrders(); } catch (e) { err(e); } }
+// opens orders when their window arrives and follows them to settlement
+let ticking = false;
+async function tickOrders() {
+  if (ticking || !hasDark || !stats.dark) return; ticking = true;
+  try { const dark = C(cfg.dark, DARK_ABI), cur = Math.floor(chainNow() / stats.dark.period);
+    for (const o of loadO()) { if (o.id == null) continue;
+      if (o.status === 'sealed' && cur === o.batch + 1) { const on = await dark.orders(o.id); if (on.revealed) setO(o.key, { status: 'revealed' });
+        else if (cfg.relayer || signer) { try { await sendDark('/api/dark/reveal', 'reveal', [o.id, o.limit, o.recipient, o.salt], { id: String(o.id), limit: o.limit, recipient: o.recipient, salt: o.salt }); setO(o.key, { status: 'revealed' }); toast('Your order was opened for the auction'); } catch (e) { console.warn(e); } } }
+      else if (o.status === 'revealed' && cur >= o.batch + 2) { const [on, b] = await Promise.all([dark.orders(o.id), dark.batchInfo(o.batch)]);
+        if (b.settled && !on.closed && !cfg.relayer && signer) { try { await (await C(cfg.dark, DARK_ABI, signer).payout(o.id)).wait(); } catch {} }
+        if (b.settled && on.closed) { const p = b.price, hit = p > 0n && (o.buy ? BigInt(o.limit) >= p : BigInt(o.limit) <= p); setO(o.key, { status: hit ? `filled at ${price(p)}` : 'not filled · funds returned' }); toast(hit ? `Order filled at ${price(p)} kUSD / HYPE` : 'Order not filled. Funds returned to your address.'); } } }
+  } catch (e) { console.warn(e); } finally { ticking = false; drawOrders(); }
+}
+
+route(); addEventListener('hashchange', route); refresh(); drawNotes(); drawOrders(); setInterval(refresh, 8000);
+</script></body></html>

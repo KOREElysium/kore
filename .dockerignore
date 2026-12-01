@@ -1,0 +1,9 @@
+node_modules
+contracts
+test
+_dev
+_studio
+brand
+.git
+*.log
+.env

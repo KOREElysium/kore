@@ -1,0 +1,21 @@
+{
+  "name": "kore",
+  "version": "0.1.0",
+  "description": "KORE: a private dollar on Elysium. kUSD is minted 1:1 against USDC held in an ownerless vault contract and moves through a ring-signature shielded pool.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node _dev/dev.mjs",
+    "build": "cd contracts && forge build",
+    "test": "node test/lsag.test.mjs && node test/e2e.mjs && node test/dark.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "ethers": "6.13.4"
+  }
+}
