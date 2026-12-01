@@ -100,7 +100,10 @@ import * as L from '/lsag.js';
 import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
 chrome();
 const E = window.ethers, cfg = await config(), ready = !!(cfg.vault && cfg.pool && cfg.kusd), hasDark = !!(cfg.dark && cfg.hypePool && cfg.whype);
-const ro = ready ? new E.JsonRpcProvider(cfg.rpcUrl, cfg.chainId, { staticNetwork: true }) : null;
+// The public RPC allows a few requests a second and refuses batches: send reads one at a time, spaced out.
+const GAP = cfg.chainId === 99901 ? 280 : 0, nap = (ms) => new Promise((r) => setTimeout(r, ms));
+class Spaced extends E.JsonRpcProvider { #tail = Promise.resolve(); _send(p) { const run = () => super._send(p), out = this.#tail.then(run, run); this.#tail = out.then(() => nap(GAP), () => nap(GAP)); return out; } }
+const ro = ready ? new Spaced(cfg.rpcUrl, cfg.chainId, { staticNetwork: true, batchMaxCount: 1 }) : null;
 const C = (addr, abi, p = ro) => new E.Contract(addr, abi, p);
 const coder = E.AbiCoder.defaultAbiCoder();
 const hash5 = (m, a, b, c, d) => BigInt(E.keccak256(coder.encode(['bytes32', 'uint256', 'uint256', 'uint256', 'uint256'], [E.toBeHex(m, 32), a, b, c, d])));

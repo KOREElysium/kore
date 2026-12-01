@@ -24,7 +24,24 @@ const GH_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(process.env.GH_U
 const RELAY_FEE = BigInt(process.env.RELAY_FEE || 500_000); // kUSD base units (6 dp): 0.50 kUSD
 const RELAY_FEE_HYPE = BigInt(process.env.RELAY_FEE_HYPE || 20_000_000_000_000_000n); // HYPE wei: 0.02 HYPE
 
-const provider = new ethers.JsonRpcProvider(RPC_URL, CHAIN_ID, { staticNetwork: true });
+// Elysium's public RPC allows a few requests a second and refuses JSON-RPC batches. So: no batching, requests spaced
+// RPC_GAP_MS apart, and every multi-value read goes through Multicall3 as a single eth_call.
+const RPC_GAP_MS = +(process.env.RPC_GAP_MS ?? (CHAIN_ID === 99901 ? 280 : 0)), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class SpacedProvider extends ethers.JsonRpcProvider {
+  #tail = Promise.resolve();
+  _send(payload) { const run = () => super._send(payload), p = this.#tail.then(run, run); this.#tail = p.then(() => sleep(RPC_GAP_MS), () => sleep(RPC_GAP_MS)); return p; }
+}
+const provider = new SpacedProvider(RPC_URL, CHAIN_ID, { staticNetwork: true, batchMaxCount: 1 });
+const MC_ADDR = '0xcA11bde05977b3631167028862bE2a173976CA11', mc = new ethers.Contract(MC_ADDR, ['function aggregate3((address target, bool allowFailure, bytes callData)[] calls) view returns ((bool success, bytes returnData)[])'], provider);
+let hasMc = null;
+/** Read many view functions at once: calls = [[contract, 'fn', args?], ...]. One eth_call where Multicall3 exists. */
+async function readMany(calls) {
+  if (!calls.length) return [];
+  if (hasMc === null) hasMc = (await provider.getCode(MC_ADDR)) !== '0x';
+  if (!hasMc) return Promise.all(calls.map(([c, fn, args = []]) => c[fn](...args)));
+  const out = await mc.aggregate3(calls.map(([c, fn, args = []]) => ({ target: c.target, allowFailure: false, callData: c.interface.encodeFunctionData(fn, args) })));
+  return calls.map(([c, fn], i) => { const r = c.interface.decodeFunctionResult(fn, out[i].returnData); return r.length === 1 ? r[0] : r; });
+}
 const vault = VAULT ? new ethers.Contract(VAULT, VAULT_ABI, provider) : null;
 const pool = POOL ? new ethers.Contract(POOL, POOL_ABI, provider) : null;
 const hypePool = HYPE_POOL ? new ethers.Contract(HYPE_POOL, POOL_ABI, provider) : null;
@@ -39,22 +56,34 @@ const config = () => ({ chainId: CHAIN_ID, chainHex: '0x' + CHAIN_ID.toString(16
   mint: KORE_MINT, x: X_URL, gh: GH_URL, relayer: relayerAddr, relayFee: RELAY_FEE.toString(), relayFeeHype: RELAY_FEE_HYPE.toString() });
 let stats = { live: false }, statsAt = 0, pending = null;
 
-const ringsOf = async (p) => { const denoms = await p.allDenoms(); return Promise.all(denoms.map(async (d) => { const id = await p.currentRing(d); return { denom: d.toString(), ring: Number(id), filled: Number(await p.ringCount(d, id)) }; })); };
+const K = {}; // values fixed at deployment, read once
 async function readStats() {
   if (!vault || !pool) return { live: false };
-  if (!addrs.kusd) { [addrs.kusd, addrs.usdc, addrs.sink] = await Promise.all([vault.kusd(), vault.usdc(), vault.sink()]); }
-  if (dark && !addrs.whype) { addrs.whype = await dark.hype(); addrs.period = Number(await dark.period()); }
-  const kusd = new ethers.Contract(addrs.kusd, ERC20_ABI, provider);
-  const [blk, reserves, supply, surplus, minted, redeemed, tolls, swept, sealed, deposits, withdrawals, ringSize, redeemBps, poolBps, rings] = await Promise.all([
-    provider.getBlock('latest'), vault.reserves(), kusd.totalSupply(), vault.surplus(), vault.totalMinted(), vault.totalRedeemed(), vault.totalTolls(), vault.totalSwept(),
-    pool.sealedValue(), pool.totalDeposits(), pool.totalWithdrawals(), pool.RING_SIZE(), vault.REDEEM_TOLL_BPS(), pool.TOLL_BPS(), ringsOf(pool)]);
-  const s = (v) => v.toString();
+  if (!K.ready) {
+    const c = [[vault, 'kusd'], [vault, 'usdc'], [vault, 'sink'], [vault, 'REDEEM_TOLL_BPS'], [pool, 'allDenoms'], [pool, 'RING_SIZE'], [pool, 'TOLL_BPS']];
+    if (hypePool) c.push([hypePool, 'allDenoms']); if (dark) c.push([dark, 'hype'], [dark, 'period'], [dark, 'MAX_PER_SIDE']);
+    const r = await readMany(c); [addrs.kusd, addrs.usdc, addrs.sink] = r; K.redeemBps = Number(r[3]); K.denoms = [...r[4]]; K.ringSize = Number(r[5]); K.poolBps = Number(r[6]); let i = 7;
+    if (hypePool) K.hypeDenoms = [...r[i++]]; if (dark) { addrs.whype = r[i++]; addrs.period = Number(r[i++]); K.maxSide = Number(r[i++]); }
+    K.kusd = new ethers.Contract(addrs.kusd, ERC20_ABI, provider); K.ready = true;
+  }
+  const blk = await provider.getBlock('latest'), period = addrs.period, cur = dark ? Math.floor(blk.timestamp / period) : 0;
+  const c = [[vault, 'reserves'], [K.kusd, 'totalSupply'], [vault, 'surplus'], [vault, 'totalMinted'], [vault, 'totalRedeemed'], [vault, 'totalTolls'], [vault, 'totalSwept'], [pool, 'sealedValue'], [pool, 'totalDeposits'], [pool, 'totalWithdrawals'], ...K.denoms.map((d) => [pool, 'currentRing', [d]])];
+  if (hypePool) c.push([hypePool, 'sealedValue'], [hypePool, 'totalDeposits'], [hypePool, 'totalWithdrawals'], ...K.hypeDenoms.map((d) => [hypePool, 'currentRing', [d]]));
+  if (dark) c.push([dark, 'batchInfo', [cur]], [dark, 'batchInfo', [cur - 1]], [dark, 'totalVolumeUsd'], [dark, 'lastPrice'], [dark, 'lastSettledBatch'], [dark, 'orderCount']);
+  const r = await readMany(c), s = (v) => v.toString(); let i = 0;
+  const [reserves, supply, surplus, minted, redeemed, tolls, swept, sealed, deposits, withdrawals] = r.slice(0, 10); i = 10;
+  const ids = r.slice(i, i + K.denoms.length); i += K.denoms.length;
+  let h = null, hIds = [], d = null;
+  if (hypePool) { h = r.slice(i, i + 3); i += 3; hIds = r.slice(i, i + K.hypeDenoms.length); i += K.hypeDenoms.length; }
+  if (dark) d = r.slice(i, i + 6);
+  const fills = await readMany([...K.denoms.map((x, j) => [pool, 'ringCount', [x, ids[j]]]), ...(hypePool ? K.hypeDenoms.map((x, j) => [hypePool, 'ringCount', [x, hIds[j]]]) : [])]);
+  const ringsFor = (den, id, off) => den.map((x, j) => ({ denom: x.toString(), ring: Number(id[j]), filled: Number(fills[off + j]) }));
   const out = { live: true, block: blk.number, chainTime: blk.timestamp, at: Date.now(), reserves: s(reserves), supply: s(supply), surplus: s(surplus), backing: supply > 0n ? Number((reserves * 1_000_000n) / supply) / 1e6 : 1,
     minted: s(minted), redeemed: s(redeemed), tolls: s(tolls), swept: s(swept), sealed: s(sealed), deposits: Number(deposits), withdrawals: Number(withdrawals),
-    ringSize: Number(ringSize), redeemBps: Number(redeemBps), poolBps: Number(poolBps), rings };
-  if (hypePool) { const [hs, hd, hw, hr] = await Promise.all([hypePool.sealedValue(), hypePool.totalDeposits(), hypePool.totalWithdrawals(), ringsOf(hypePool)]); out.hype = { sealed: s(hs), deposits: Number(hd), withdrawals: Number(hw), rings: hr }; }
-  if (dark) { const period = addrs.period, cur = Math.floor(blk.timestamp / period), [open, rev, vol, last, lastB, count, maxSide] = await Promise.all([dark.batchInfo(cur), dark.batchInfo(cur - 1), dark.totalVolumeUsd(), dark.lastPrice(), dark.lastSettledBatch(), dark.orderCount(), dark.MAX_PER_SIDE()]);
-    out.dark = { period, batch: cur, batchEndsAt: (cur + 1) * period, open: { buys: Number(open.buys), sells: Number(open.sells) }, revealing: { buys: Number(rev.buys), sells: Number(rev.sells) }, volumeUsd: s(vol), lastPrice: s(last), lastSettledBatch: Number(lastB), orders: Number(count), maxPerSide: Number(maxSide) }; }
+    ringSize: K.ringSize, redeemBps: K.redeemBps, poolBps: K.poolBps, rings: ringsFor(K.denoms, ids, 0) };
+  if (hypePool) out.hype = { sealed: s(h[0]), deposits: Number(h[1]), withdrawals: Number(h[2]), rings: ringsFor(K.hypeDenoms, hIds, K.denoms.length) };
+  if (dark) { const [open, rev, vol, last, lastB, count] = d;
+    out.dark = { period, batch: cur, batchEndsAt: (cur + 1) * period, open: { buys: Number(open.buys), sells: Number(open.sells) }, revealing: { buys: Number(rev.buys), sells: Number(rev.sells) }, volumeUsd: s(vol), lastPrice: s(last), lastSettledBatch: Number(lastB), orders: Number(count), maxPerSide: K.maxSide }; }
   return out;
 }
 async function getStats() {
@@ -100,12 +129,14 @@ async function relayReveal(b) {
 async function keeper() {
   if (!dark || !relayer) return;
   try { const period = addrs.period || Number(await dark.period()), cur = Math.floor((await provider.getBlock('latest')).timestamp / period);
-    for (let b = cur - 8; b <= cur - 2; b++) { const info = await dark.batchInfo(b); if (!info.ids.length) continue;
-      if (!info.settled) { await sendTx(dark, 'settle', [b]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); if (!(await dark.batchInfo(b)).settled) continue; }
-      for (const id of info.ids) { const o = await dark.orders(id); if (o.revealed && !o.closed) await sendTx(dark, 'payout', [id]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); } }
+    const bs = [8, 7, 6, 5, 4, 3, 2].map((n) => cur - n), infos = await readMany(bs.map((b) => [dark, 'batchInfo', [b]]));
+    for (let j = 0; j < bs.length; j++) { let info = infos[j]; const b = bs[j]; if (!info.ids.length) continue;
+      if (!info.settled) { await sendTx(dark, 'settle', [b]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); info = await dark.batchInfo(b); if (!info.settled) continue; }
+      const os = await readMany([...info.ids].map((id) => [dark, 'orders', [id]]));
+      for (let n = 0; n < os.length; n++) if (os[n].revealed && !os[n].closed) await sendTx(dark, 'payout', [info.ids[n]]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); }
   } catch (e) { console.error('[keeper]', e.shortMessage || e.message); }
 }
-if (dark && relayer) { let busy = false; setInterval(async () => { if (busy) return; busy = true; await keeper(); busy = false; }, +(process.env.KEEPER_MS || 15_000)); }
+if (dark && relayer) { let busy = false; setInterval(async () => { if (busy) return; busy = true; await keeper(); busy = false; }, +(process.env.KEEPER_MS || (CHAIN_ID === 99901 ? 30_000 : 15_000))); }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };
 const PAGES = { '/': 'index.html', '/app': 'app.html', '/docs': 'docs.html' };
