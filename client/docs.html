@@ -5,7 +5,7 @@
 <style>.prose{max-width:820px}.prose h3{scroll-margin-top:110px}.prose ul{margin:0 0 16px 20px;color:var(--fog);line-height:1.7}.prose li{margin-bottom:6px}.prose table{margin:0 0 20px}.prose td{word-break:normal}.prose td:first-child{text-transform:none;letter-spacing:0;font-size:13px;color:var(--ice)}.toc{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:34px}</style></head><body>
 <main class="app wrap">
   <div class="pagehead"><h1>Documentation</h1></div>
-  <div class="toc"><a class="tag" href="#overview">overview</a><a class="tag" href="#contracts">contracts</a><a class="tag" href="#pool">pool</a><a class="tag" href="#dark">dark pool</a><a class="tag" href="#notes">notes</a><a class="tag" href="#payroll">payroll</a><a class="tag" href="#invoices">invoices</a><a class="tag" href="#agents">agents</a><a class="tag" href="#tolls">tolls</a><a class="tag" href="#staking">staking</a><a class="tag" href="#api">api</a><a class="tag" href="#run">run it</a><a class="tag" href="#risks">risks</a></div>
+  <div class="toc"><a class="tag" href="#overview">overview</a><a class="tag" href="#contracts">contracts</a><a class="tag" href="#pool">pool</a><a class="tag" href="#dark">dark pool</a><a class="tag" href="#notes">notes</a><a class="tag" href="#payroll">payroll</a><a class="tag" href="#invoices">invoices</a><a class="tag" href="#agents">agents</a><a class="tag" href="#tolls">tolls</a><a class="tag" href="#addresses">addresses</a><a class="tag" href="#staking">staking</a><a class="tag" href="#locks" id="lockTag" style="display:none">locks</a><a class="tag" href="#api">api</a><a class="tag" href="#run">run it</a><a class="tag" href="#risks">risks</a></div>
   <div class="prose">
     <h3 id="overview">Overview</h3>
     <p>KORE is four contracts on Elysium (chain id 99901, gas paid in HYPE). The <b>vault</b> holds USDC and issues kUSD against it 1:1. Two <b>shielded pools</b>, one for kUSD and one for wrapped HYPE, take fixed amounts under one-time keys and pay them out against ring signatures, which hides which deposit a withdrawal comes from. The <b>dark pool</b> trades kUSD against HYPE in sealed batches funded from those pools.</p>
@@ -84,6 +84,23 @@ claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs
     <p>No owner, no pause, no upgrade, and no function that moves a stake other than the staker's own <code>unstake</code>.</p>
     <div class="tbl"><table><tr><td>$KORE</td><td id="aKo">…</td></tr><tr><td>Staking</td><td id="aSt">…</td></tr></table></div>
 
+    <h3 id="addresses">KORE addresses</h3>
+    <p>A KORE address is one public key <code>S = s·G</code> on alt_bn128, written as <code>kore</code>, a parity digit and <code>x</code> in hex. Its owner can publish it and reuse it. <code>KoreInbox</code> is the contract that pays one.</p>
+    <ul><li>The sender picks a random <code>r</code> and computes the shared point <code>r·S</code>. Note <code>i</code> of the payment is sealed under the one-time key <code>P<sub>i</sub> = S + h(r·S, i)·G</code>.</li><li><code>sendFromUsdc</code> or <code>sendFromKusd</code> pulls the funds, seals every note in the kUSD pool and stores the sender's random point <code>R = r·G</code>. One transaction, up to 32 notes, any multiple of 10.</li><li>The owner computes the same shared point as <code>s·R</code>, so the secret of note <code>i</code> is <code>s + h(s·R, i)</code>. Nobody else can compute it, recognise the payment or spend it.</li><li>A wallet finds its payments by reading <code>page(from, n)</code> and testing each one against its key. Matches become ordinary notes, claimed with the same ring signature as any other.</li></ul>
+    <p>Two payments to one address use different random points, so their keys have nothing in common that an observer can see. The contract never receives the address itself. It has no owner and holds nothing between calls. The sender's wallet and the size of each note are public, as with any deposit.</p>
+    <p>In the app, the key <code>s</code> is derived from a signature your wallet makes over a fixed message, so the same wallet always opens the same address. Treat that signature like a private key: only sign it on this site.</p>
+    <div class="tbl"><table><tr><td>Inbox contract</td><td id="aIn">…</td></tr></table></div>
+
+    <div id="lockDoc" style="display:none">
+    <h3 id="locks">Fixed-rate locks</h3>
+    <p><code>KoreLock</code> takes kUSD for a fixed term and pays a fixed rate in USDC.</p>
+    <div class="tbl"><table><tr><td>30 days</td><td>7% a year</td></tr><tr><td>90 days</td><td>15% a year</td></tr><tr><td>180 days</td><td>23% a year</td></tr><tr><td>360 days</td><td>31% a year</td></tr></table></div>
+    <ul><li><code>lock(amount, tier)</code> computes <code>amount × rate × term ÷ 365 days</code>, requires that much unpromised USDC in the contract, sets it aside and pulls your kUSD. If the pool is short the call reverts.</li><li><code>claim(id)</code> pays the USDC accrued so far. Accrual is linear over the term.</li><li><code>unlock(id)</code> returns the kUSD, with any unclaimed USDC, once the term has ended. There is no early exit.</li></ul>
+    <p>The reward pool is the USDC the contract holds beyond what it owes to open locks: <code>available() = usdc.balanceOf(lock) − owed</code>. It is funded by plain transfers to the contract address. There is no function that takes USDC out other than paying a locker, and no owner, pause or upgrade. The rates are constructor constants.</p>
+    <p>These rates are an incentive paid from that pool, not yield generated by the protocol. When the pool is used up, no new locks are accepted until more USDC is sent. Existing locks are unaffected, because their rewards were set aside when they were made.</p>
+    <div class="tbl"><table><tr><td>Lock contract</td><td id="aLk">…</td></tr></table></div>
+    </div>
+
     <h3 id="api">API</h3>
     <pre>GET  /api/config   chain id, RPC, explorer, contract addresses, relayer address and fee
 GET  /api/stats    reserves, supply, backing, tolls, sealed value, open ring per denomination
@@ -106,5 +123,5 @@ npm run dev          # local chain, contracts, relayer and this site on :8350</p
 </main>
 <script type="module">
 import { chrome, config, $ } from '/common.js'; chrome();
-config().then((c) => { for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink], ['aKo', c.mint], ['aSt', c.staking]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
+config().then((c) => { if (c.lock) { $('lockDoc').style.display = ''; $('lockTag').style.display = ''; } for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink], ['aKo', c.mint], ['aSt', c.staking], ['aLk', c.lock], ['aIn', c.inbox]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
 </script></body></html>

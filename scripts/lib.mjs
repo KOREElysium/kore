@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { ethers } from 'ethers';
 
+// fixed-rate lock tiers: [days, yearly rate in basis points]
+export const LOCK_TIERS = [[30, 700], [90, 1500], [180, 2300], [360, 3100]];
 export const DENOMS = [10n, 100n, 1_000n, 10_000n].map((d) => d * 1_000_000n);
 const art = (n) => {
   const p = new URL(`../contracts/out/${n}.sol/${n}.json`, import.meta.url);
@@ -30,7 +32,21 @@ export async function deployAll(signer, { usdc, whype, sink, kore, denoms = DENO
   const dark = await d('KoreDark', [await pool.getAddress(), await hypePool.getAddress(), kusd, whype, sink, period]);
   const router = await d('KoreRouter', [await vault.getAddress(), await pool.getAddress()]);
   if (staking) { await (await staking.init([usdc, kusd, whype])).wait(); log('KoreStaking reward tokens set: USDC, kUSD, wrapped HYPE'); }
-  return { usdc, whype, sink, ...(staking ? { staking: sink, kore } : {}), vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
+  const inbox = await d('KoreInbox', [await vault.getAddress(), await pool.getAddress()]);
+  const lock = await d('KoreLock', [kusd, usdc, LOCK_TIERS.map(([days]) => days * 86400), LOCK_TIERS.map(([, bps]) => bps)]);
+  return { usdc, whype, sink, lock: await lock.getAddress(), inbox: await inbox.getAddress(), ...(staking ? { staking: sink, kore } : {}), vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
+}
+
+/** Deploys only the fixed-rate lock, against a kUSD and USDC that already exist. */
+export async function deployLock(signer, { kusd, usdc, tiers = LOCK_TIERS, log = () => {} }) {
+  const a = art('KoreLock'), c = await new ethers.ContractFactory(a.abi, a.bytecode.object, signer).deploy(kusd, usdc, tiers.map(([days]) => days * 86400), tiers.map(([, bps]) => bps));
+  await c.waitForDeployment(); log(`KoreLock deployed at ${await c.getAddress()}`); return await c.getAddress();
+}
+
+/** Deploys only the inbox (reusable private addresses), against a vault and kUSD pool that already exist. */
+export async function deployInbox(signer, { vault, pool, log = () => {} }) {
+  const a = art('KoreInbox'), c = await new ethers.ContractFactory(a.abi, a.bytecode.object, signer).deploy(vault, pool);
+  await c.waitForDeployment(); log(`KoreInbox deployed at ${await c.getAddress()}`); return await c.getAddress();
 }
 
 /** Deploys only the router, against a vault and kUSD pool that already exist. */

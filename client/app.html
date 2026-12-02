@@ -4,7 +4,7 @@
 <link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Geist+Mono:wght@400&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
 <style>
 .tabs{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;padding:12px 6px;border-radius:14px;border:1px solid transparent;background:transparent;color:var(--fog);font:500 15px var(--display);cursor:pointer;transition:background .2s,color .2s}
-.tabs button:hover{color:var(--ice)}.tabs button.on{background:rgba(223,249,241,.08);color:var(--head);border-color:var(--line)}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:1 0 auto}.tabs button:hover{color:var(--ice)}.tabs button.on{background:rgba(223,249,241,.08);color:var(--head);border-color:var(--line)}
 .pane{display:none;padding:22px 22px 26px}.pane.on{display:block}.pane>p.lead{color:var(--fog);font-size:15px;line-height:1.55;font-weight:300;margin-bottom:6px}
 .amt{position:relative}.amt input{font:500 26px var(--display);padding:16px 96px 16px 18px;letter-spacing:-.02em}.amt span{position:absolute;right:18px;top:50%;transform:translateY(-50%);font:400 12px var(--mono);color:var(--fog);letter-spacing:.1em}
 .amt button{position:absolute;right:70px;top:50%;transform:translateY(-50%);background:none;border:1px solid var(--line2);color:var(--fog);border-radius:999px;font:400 10px var(--mono);letter-spacing:.1em;padding:4px 9px;cursor:pointer}.amt button:hover{color:var(--ice)}
@@ -32,7 +32,7 @@
   </div>
   <div class="grid2">
     <div class="panel" id="work">
-      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button><button data-t="pay">Pay</button><button data-t="request">Request</button><button data-t="stake">Stake</button></div>
+      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button><button data-t="pay">Pay</button><button data-t="request">Request</button><button data-t="address">Address</button><button data-t="stake">Stake</button><button data-t="lock">Lock</button></div>
 
       <div class="pane on" id="p-mint">
         <p class="lead">Send USDC to the vault and receive the same amount of kUSD. No toll on the way in.</p>
@@ -111,6 +111,28 @@
         <button class="btn solid go" id="ksClaim">Claim tolls</button>
       </div>
 
+      <div class="pane" id="p-address">
+        <p class="lead">One address you can post anywhere and reuse forever. Every payment to it is sealed under a fresh one-time key, so nobody watching the chain can tell that two payments went to the same person.</p>
+        <label>Your address</label>
+        <div id="adNew"><button class="btn go" id="adMake" style="margin-top:0">Create my address</button><div class="kv"><span>You sign one message. It costs nothing and sends no transaction.</span><b></b></div></div>
+        <div class="notebox" id="adBox" hidden style="margin-top:0"><span class="cap">your kore address · safe to share</span><code id="adMine" style="word-break:break-all;margin:10px 0 12px"></code>
+          <div class="row"><button class="mini" id="adCopy">Copy address</button><button class="mini" id="adLink">Copy pay link</button><button class="mini" id="adScan">Check for payments</button></div></div>
+        <label for="adTo" style="margin-top:22px">Pay an address</label><input id="adTo" placeholder="kore…" spellcheck="false" autocomplete="off">
+        <label>Pay from</label><div class="seg" id="adSrc"><button data-s="usdc" class="on">USDC</button><button data-s="kusd">kUSD</button></div>
+        <label for="adAmt">Amount · any multiple of 10</label><div class="amt"><input id="adAmt" inputmode="decimal" placeholder="0" autocomplete="off"><span id="adUnit">USDC</span></div>
+        <div style="margin-top:14px"><div class="kv"><span>Sealed as</span><b id="adNotes">…</b></div><div class="kv"><span>Toll to pay</span><b>none · 0.30% when it is claimed</b></div></div>
+        <button class="btn solid go" id="adGo">Pay privately</button>
+      </div>
+
+      <div class="pane" id="p-lock">
+        <p class="lead">Lock kUSD for a fixed term and earn a fixed rate, paid in USDC. Your whole reward is set aside in the contract the moment you lock. If the pool cannot cover it, the lock is refused.</p>
+        <label>Term</label><div class="den" id="lkTiers"></div>
+        <label for="lkA">Amount</label><div class="amt"><input id="lkA" inputmode="decimal" placeholder="0.00" autocomplete="off"><button id="lkMax">max</button><span>kUSD</span></div>
+        <div style="margin-top:14px"><div class="kv"><span>You earn over the term</span><b id="lkEarn">0.00 USDC</b></div><div class="kv"><span>Unlocks on</span><b id="lkEnd">…</b></div><div class="kv"><span>This term can still take</span><b id="lkCap">…</b></div><div class="kv"><span>Reward pool, not yet promised</span><b id="lkPool">…</b></div></div>
+        <button class="btn solid go" id="lkGo">Lock kUSD</button>
+        <label style="margin-top:22px">Your locks</label><div id="lkList"><div class="kv"><span>Connect a wallet to see them</span><b></b></div></div>
+      </div>
+
       <div class="pane" id="p-trade">
         <p class="lead">Trade kUSD against HYPE in sealed batches. Your order is funded by a note, so nobody sees who placed it, and its price stays hidden until the batch closes. Everyone filled in a batch gets the same price.</p>
         <div class="phase"><div><span>Batch</span><b id="tB">…</b></div><div><span>Closes in</span><b id="tC">…</b></div><div><span>Orders in it</span><b id="tO">…</b></div></div>
@@ -138,7 +160,8 @@
 <script type="module">
 import { chrome, $, api, usd, short, toast, copy, config } from '/common.js';
 import * as L from '/lsag.js';
-import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ROUTER_ABI, STAKING_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
+import * as S from '/stealth.js';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ROUTER_ABI, INBOX_ABI, STAKING_ABI, LOCK_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
 chrome();
 const E = window.ethers, cfg = await config(), ready = !!(cfg.vault && cfg.pool && cfg.kusd), hasDark = !!(cfg.dark && cfg.hypePool && cfg.whype);
 // The public RPC allows a few requests a second and refuses batches: send reads one at a time, spaced out.
@@ -161,14 +184,16 @@ const link = (a) => (a ? `<a href="${cfg.explorer}/address/${a}" target="_blank"
 for (const [id, a] of [['aV', cfg.vault], ['aK', cfg.kusd], ['aP', cfg.pool], ['aH', cfg.hypePool], ['aD', cfg.dark], ['aU', cfg.usdc]]) $(id).innerHTML = link(a);
 $('net').textContent = `${cfg.network || 'Elysium'} · ${cfg.chainId}`; if (cfg.vault) $('mV').innerHTML = link(cfg.vault);
 if (!cfg.staking || !cfg.mint) document.querySelector('[data-t=stake]').style.display = 'none';
+if (!cfg.lock) document.querySelector('[data-t=lock]').style.display = 'none';
+if (!cfg.inbox) document.querySelector('[data-t=address]').style.display = 'none';
 if (!cfg.router) { document.querySelector('[data-t=pay]').style.display = 'none'; document.querySelector('[data-t=request]').style.display = 'none'; }
 if (!hasDark) { document.querySelector('[data-a=hype]').disabled = true; document.querySelector('[data-t=trade]').style.display = 'none'; }
 
 // ---- tabs -------------------------------------------------------------------
-const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade', 'pay', 'request', 'stake'];
-function tab(t) { if (t === 'stake') setTimeout(() => refreshStake(), 0); document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t)); }
+const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade', 'pay', 'request', 'address', 'stake', 'lock'];
+function tab(t) { if (t === 'stake') setTimeout(() => refreshStake(), 0); if (t === 'lock') setTimeout(() => refreshLock(), 0); if (t === 'address') setTimeout(() => drawAddr(), 0); document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t)); }
 document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { tab(b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }));
-function route() { const h = location.hash.slice(1); if (h.startsWith('note=')) { tab('claim'); $('cN').value = decodeURIComponent(h.slice(5)); history.replaceState(null, '', '/app#claim'); check(); } else if (h.startsWith('req=')) { tab('request'); openInvoice(h.slice(4)); } else if (TABS.includes(h)) { tab(h); if (h === 'request') showMake(); } }
+function route() { const h = location.hash.slice(1); if (h.startsWith('note=')) { tab('claim'); $('cN').value = decodeURIComponent(h.slice(5)); history.replaceState(null, '', '/app#claim'); check(); } else if (h.startsWith('to=')) { tab('address'); $('adTo').value = decodeURIComponent(h.slice(3)); history.replaceState(null, '', '/app#address'); } else if (h.startsWith('req=')) { tab('request'); openInvoice(h.slice(4)); } else if (TABS.includes(h)) { tab(h); if (h === 'request') showMake(); } }
 
 // ---- wallet -----------------------------------------------------------------
 async function connect() {
@@ -438,6 +463,46 @@ $('ksUn').onclick = async () => { if (!(await need())) return; await refreshStak
   await run($('ksUn'), async () => { toast('Confirm in your wallet'); await (await C(cfg.staking, STAKING_ABI, signer).unstake(a)).wait(); toast('Unstaked ' + k18(a) + ' KORE'); $('ksA').value = ''; }); refreshStake(); };
 $('ksClaim').onclick = async () => { if (!(await need())) return; await run($('ksClaim'), async () => { toast('Confirm the claim in your wallet'); await (await C(cfg.staking, STAKING_ABI, signer).claim()).wait(); toast('Tolls claimed'); }); refreshStake(); };
 setInterval(() => { if ($('p-stake').classList.contains('on')) refreshStake(); }, 12000);
+
+// ---- addresses: one reusable key, a fresh one-time key per payment ----------------------
+const hsA = S.makeHs(E), akKey = () => 'kore.addr.' + cfg.chainId + '.' + (account || '').toLowerCase(); let ak = null, adSrc = 'usdc';
+const myAddr = () => S.encodeAddr(L.pubOf(ak));
+function drawAddr() { if (!ak && account) { const v = localStorage.getItem(akKey()); if (v) ak = BigInt(v); } $('adNew').hidden = !!ak; $('adBox').hidden = !ak; if (ak) $('adMine').textContent = myAddr();
+  const a = parse($('adAmt').value), den = a ? S.split(a, LOTS) : []; $('adUnit').textContent = adSrc === 'usdc' ? 'USDC' : 'kUSD'; $('adNotes').textContent = !a ? '…' : !den ? 'the amount must be a multiple of 10' : den.length > MAX_PAY ? den.length + ' notes · one payment holds ' + MAX_PAY : den.length + (den.length === 1 ? ' note' : ' notes') + ' under one-time keys'; }
+$('adMake').onclick = async () => { if (!(await need())) return; drawAddr(); if (ak) return; try { toast('Sign the message in your wallet'); ak = S.secretFromSig(E, await signer.signMessage(S.ADDRESS_MESSAGE('koreelysium.org'))); localStorage.setItem(akKey(), ak.toString()); drawAddr(); toast('Your address is ready'); } catch (e) { err(e); } };
+$('adCopy').onclick = () => copy(myAddr(), 'address'); $('adLink').onclick = () => copy(location.origin + '/app#to=' + myAddr(), 'pay link');
+$('adAmt').oninput = drawAddr; $('adSrc').querySelectorAll('button').forEach((b) => (b.onclick = () => { adSrc = b.dataset.s; $('adSrc').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawAddr(); }));
+$('adScan').onclick = async () => { if (!ak || !cfg.inbox) return; await run($('adScan'), async () => { const c = C(cfg.inbox, INBOX_ABI), pool = C(cfg.pool, POOL_ABI), n = Number(await c.count()), seenKey = akKey() + '.seen', all = load(); let got = 0, val = 0n;
+    for (let from = +(localStorage.getItem(seenKey) || 0); from < n; from += 200) for (const p of await c.page(from, 200)) { const xs = S.scan(hsA, ak, p); if (!xs) continue;
+      for (const x of xs) { const note = L.encodeNote(x); if (all.some((v) => v.note === note)) continue; const pub = L.pubOf(x), loc = await pool.locate(pub[0], pub[1]); if (!loc[0]) continue; all.unshift({ note, asset: 'usd', denom: loc[1].toString(), at: Number(p[4]) * 1000, status: 'sealed', label: 'paid to my address' }); got++; val += loc[1]; } }
+    save(all); localStorage.setItem(seenKey, String(n)); drawNotes(); toast(got ? 'Found ' + got + (got === 1 ? ' note' : ' notes') + ' worth ' + usd(val, 0) + ' kUSD. They are in your notes, ready to claim.' : 'No new payments yet'); }); };
+$('adGo').onclick = async () => { if (!cfg.inbox) return toast('Addresses are not available on this network yet', true); let to; try { to = S.decodeAddr($('adTo').value); } catch { return toast('That is not a KORE address. It starts with kore and is 69 characters long.', true); }
+  const a = parse($('adAmt').value), den = a ? S.split(a, LOTS) : null; if (!den || !den.length) return toast('The amount must be a multiple of 10', true); if (den.length > MAX_PAY) return toast('That needs ' + den.length + ' notes and one payment holds ' + MAX_PAY + '. Send it in parts.', true);
+  if (!(await need())) return; const unit = adSrc === 'usdc' ? 'USDC' : 'kUSD'; if (a > (adSrc === 'usdc' ? bal.usdc : bal.kusd)) return toast('You need ' + usd(a, 0) + ' ' + unit + ' for this payment', true);
+  const dv = S.derive(hsA, to, den.length); await run($('adGo'), async () => { await approve(adSrc === 'usdc' ? cfg.usdc : cfg.kusd, cfg.inbox, a); toast('Confirm the payment in your wallet');
+    await (await C(cfg.inbox, INBOX_ABI, signer)[adSrc === 'usdc' ? 'sendFromUsdc' : 'sendFromKusd'](den, dv.keys.map((k) => k[0]), dv.keys.map((k) => k[1]), dv.R[0], dv.R[1])).wait(); toast('Paid ' + usd(a, 0) + ' ' + unit + ' privately'); $('adAmt').value = ''; drawAddr(); }); refresh(); };
+
+// ---- locks: fixed-rate kUSD, paid in USDC ---------------------------------------------
+let lk = { tiers: [], tier: 3, pool: 0n, caps: [] };
+const lkAmount = () => parse($('lkA').value), lkReward = (a, t) => (lk.tiers[t] ? (a * BigInt(lk.tiers[t].bps) * BigInt(lk.tiers[t].secs)) / (10000n * 31536000n) : 0n);
+function drawLock() { if (!lk.tiers.length) return;
+  $('lkTiers').innerHTML = lk.tiers.map((t, i) => '<button data-k="' + i + '" class="' + (i === lk.tier ? 'on' : '') + '">' + (t.bps / 100) + '%<small>' + t.secs / 86400 + ' days</small></button>').join('');
+  $('lkTiers').querySelectorAll('button').forEach((b) => (b.onclick = () => { lk.tier = +b.dataset.k; drawLock(); }));
+  const a = lkAmount(), t = lk.tiers[lk.tier]; $('lkEarn').textContent = usd(lkReward(a, lk.tier)) + ' USDC'; $('lkEnd').textContent = new Date(Date.now() + t.secs * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  $('lkCap').textContent = lk.caps[lk.tier] === undefined ? '…' : usd(lk.caps[lk.tier], 0) + ' kUSD'; $('lkPool').textContent = usd(lk.pool) + ' USDC'; }
+$('lkA').oninput = drawLock; $('lkMax').onclick = () => { $('lkA').value = E.formatUnits(bal.kusd, 6); drawLock(); };
+async function refreshLock() { if (!cfg.lock || !ready) return; try { const c = C(cfg.lock, LOCK_ABI);
+    if (!lk.tiers.length) { const n = Number(await c.tierCount()); for (let i = 0; i < n; i++) { const t = await c.tiers(i); lk.tiers.push({ secs: Number(t.duration), bps: Number(t.aprBps) }); } lk.tier = lk.tiers.length - 1; }
+    lk.pool = await c.available(); lk.caps = lk.tiers.map((t) => (lk.pool * 10000n * 31536000n) / (BigInt(t.bps) * BigInt(t.secs))); drawLock();
+    if (account) { const ids = await c.positionsOf(account), rows = []; for (const id of [...ids].reverse().slice(0, 12)) { const p = await c.positions(id); if (p.closed) continue; rows.push({ id, p, due: await c.claimable(id) }); }
+      $('lkList').innerHTML = rows.length ? rows.map(({ id, p, due }) => { const done = Date.now() / 1000 >= Number(p.end); return '<div class="nt"><div><b>' + usd(p.amount, 0) + ' kUSD</b><br><small>' + (done ? 'term ended' : 'unlocks ' + new Date(Number(p.end) * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) + ' · ' + usd(due, 4) + ' USDC to claim · ' + usd(p.reward) + ' in total</small></div><div class="acts"><button class="mini" data-lc="' + id + '">claim</button>' + (done ? '<button class="mini" data-lu="' + id + '">unlock</button>' : '') + '</div></div>'; }).join('') : '<div class="kv"><span>No locks yet</span><b></b></div>';
+      $('lkList').querySelectorAll('[data-lc]').forEach((b) => (b.onclick = () => lockTx('claim', b.dataset.lc, 'Claimed')));
+      $('lkList').querySelectorAll('[data-lu]').forEach((b) => (b.onclick = () => lockTx('unlock', b.dataset.lu, 'Unlocked'))); } } catch {} }
+async function lockTx(fn, id, word) { if (!(await need())) return; await run($('lkGo'), async () => { toast('Confirm in your wallet'); await (await C(cfg.lock, LOCK_ABI, signer)[fn](id)).wait(); toast(word); }); refreshLock(); }
+$('lkGo').onclick = async () => { if (!(await need())) return; await refreshLock(); const a = lkAmount(), t = lk.tiers[lk.tier]; if (a < 1_000_000n) return toast('Enter at least 1 kUSD', true); if (a > bal.kusd) return toast('You hold ' + usd(bal.kusd) + ' kUSD. Mint some first.', true);
+  if (lkReward(a, lk.tier) > lk.pool) return toast('The reward pool can cover up to ' + usd(lk.caps[lk.tier], 0) + ' kUSD on this term right now', true);
+  await run($('lkGo'), async () => { await approve(cfg.kusd, cfg.lock, a); toast('Confirm the lock in your wallet'); await (await C(cfg.lock, LOCK_ABI, signer).lock(a, lk.tier)).wait(); toast('Locked ' + usd(a) + ' kUSD for ' + t.secs / 86400 + ' days'); $('lkA').value = ''; }); refreshLock(); };
+setInterval(() => { if ($('p-lock').classList.contains('on')) refreshLock(); }, 15000);
 
 route(); addEventListener('hashchange', route); refresh(); drawNotes(); drawOrders(); setInterval(refresh, 8000);
 </script></body></html>

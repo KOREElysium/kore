@@ -2,6 +2,7 @@
 //   node scripts/with-keys.mjs            balances + dry run
 //   node scripts/with-keys.mjs --yes      balances + real deployment
 //   add --router to deploy only the payroll router against the existing vault and pool
+//   add --lock to deploy only the fixed-rate lock contract against the existing kUSD
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
@@ -14,6 +15,6 @@ const deployer = wallet('DEPLOYER'), toll = wallet('TOLL'), relayer = wallet('RE
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'https://rpc.elysium.kinetiq.xyz');
 for (const [n, w] of [['deployer', deployer], ['toll', toll], ['relayer', relayer]]) console.log(n.padEnd(9), w.address, ethers.formatEther(await provider.getBalance(w.address)), 'HYPE · nonce', await provider.getTransactionCount(w.address));
 console.log('');
-const args = process.argv.slice(2), script = args.includes('--v2') ? 'scripts/deploy-v2.mjs' : args.includes('--router') ? 'scripts/deploy-router.mjs' : 'scripts/deploy.mjs';
-const r = spawnSync(process.execPath, [script, ...args.filter((x) => x !== '--router' && x !== '--v2')], { env: { ...process.env, SINK: toll.address, DEPLOYER_KEY: deployer.key }, stdio: 'inherit' });
+const args = process.argv.slice(2), script = args.includes('--inbox') ? 'scripts/deploy-inbox.mjs' : args.includes('--lock') ? 'scripts/deploy-lock.mjs' : args.includes('--v2') ? 'scripts/deploy-v2.mjs' : args.includes('--router') ? 'scripts/deploy-router.mjs' : 'scripts/deploy.mjs';
+const r = spawnSync(process.execPath, [script, ...args.filter((x) => x !== '--router' && x !== '--v2' && x !== '--lock' && x !== '--inbox')], { env: { ...process.env, SINK: toll.address, DEPLOYER_KEY: deployer.key }, stdio: 'inherit' });
 process.exit(r.status ?? 1);

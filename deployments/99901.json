@@ -13,5 +13,7 @@
   "router": "0x08bBeA1E41fDB3322D0a66Fe4A8a1A7F91d14a56",
   "period": 300,
   "deployedAt": "2026-12-02T14:21:15.593Z",
-  "replaces": "0xEB881730e142DeB01cb90D0feC5FB38f1b349D1c"
+  "replaces": "0xEB881730e142DeB01cb90D0feC5FB38f1b349D1c",
+  "inbox": "0x6BFe58C5962f176e4dddB1E25447e40fEA13F92A",
+  "inboxDeployedAt": "2026-12-02T15:49:47.778Z"
 }

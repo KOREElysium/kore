@@ -75,6 +75,18 @@ export const DARK_ABI = [
   'event Paid(uint256 indexed id, address indexed recipient, uint256 usdOut, uint256 hypeOut)',
   'event Reclaimed(uint256 indexed id, address indexed recipient, uint256 amount, uint256 penalty)',
 ];
+export const INBOX_ABI = [
+  'function vault() view returns (address)',
+  'function pool() view returns (address)',
+  'function MAX_NOTES() view returns (uint256)',
+  'function count() view returns (uint256)',
+  'function totalNotes() view returns (uint256)',
+  'function totalValue() view returns (uint256)',
+  'function page(uint256 from, uint256 n) view returns (tuple(uint256 rx, uint256 ry, uint256 px0, uint32 notes, uint64 at)[])',
+  'function sendFromUsdc(uint256[] denoms, uint256[] xs, uint256[] ys, uint256 rx, uint256 ry) returns (uint256)',
+  'function sendFromKusd(uint256[] denoms, uint256[] xs, uint256[] ys, uint256 rx, uint256 ry) returns (uint256)',
+  'event Sent(uint256 indexed id, uint256 rx, uint256 ry, uint256 notes, uint256 value)',
+];
 export const ROUTER_ABI = [
   'function vault() view returns (address)',
   'function pool() view returns (address)',
@@ -109,5 +121,27 @@ export const STAKING_ABI = [
   'event Unstaked(address indexed user, uint256 amount)',
   'event Claimed(address indexed user, address indexed token, uint256 amount)',
   'event Counted(address indexed token, uint256 amount)',
+];
+export const LOCK_ABI = [
+  'function kusd() view returns (address)',
+  'function usdc() view returns (address)',
+  'function tierCount() view returns (uint256)',
+  'function tiers(uint256) view returns (uint64 duration, uint32 aprBps)',
+  'function available() view returns (uint256)',
+  'function owed() view returns (uint256)',
+  'function totalLocked() view returns (uint256)',
+  'function totalPaid() view returns (uint256)',
+  'function rewardFor(uint256 amount, uint256 tier) view returns (uint256)',
+  'function capacity(uint256 tier) view returns (uint256)',
+  'function claimable(uint256 id) view returns (uint256)',
+  'function positionCount() view returns (uint256)',
+  'function positionsOf(address owner) view returns (uint256[])',
+  'function positions(uint256) view returns (address owner, uint64 start, uint64 end, uint128 amount, uint128 reward, uint128 claimed, bool closed)',
+  'function lock(uint256 amount, uint256 tier) returns (uint256 id)',
+  'function claim(uint256 id) returns (uint256)',
+  'function unlock(uint256 id)',
+  'event Locked(address indexed owner, uint256 indexed id, uint256 tier, uint256 amount, uint256 reward, uint256 end)',
+  'event Claimed(address indexed owner, uint256 indexed id, uint256 amount)',
+  'event Unlocked(address indexed owner, uint256 indexed id, uint256 amount)',
 ];
 export const WHYPE_ABI = ['function deposit() payable', 'function withdraw(uint256)'];
