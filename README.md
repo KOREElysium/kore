@@ -6,6 +6,7 @@ A private dollar on Elysium (Hyperliquid's layer 2, chain id 99901).
 - **The shielded pool** (`KorePool`) takes fixed amounts of kUSD under one-time keys and pays them out against linkable ring signatures (LSAG on alt_bn128), verified on-chain with the curve precompiles. A withdrawal proves it owns one deposit in a ring of up to 16 without showing which.
 - **The dark pool** (`KoreDark`) trades kUSD against HYPE in sealed batches. An order is funded by a shielded note and carries only a hash of its limit price until the batch closes. The contract then computes one clearing price from the revealed orders and pays everyone at it. No operator, no price feed.
 - **Payroll** (`KoreRouter`) seals up to 32 notes in one transaction, straight from USDC. One run pays a list of people; each gets a link and claims on their own.
+- **Invoices** are links that carry one-time public keys. The payer funds them through the router in one transaction and never sees the recipient's address.
 - **Notes** are the secret key of one deposit as text. Hand someone a note and they can claim it to any address; a relayer can send the claim so the receiver needs no gas.
 
 The server in this repository serves the site, reads the contracts for `/api/stats`, and optionally relays withdrawals. It holds no user funds and keeps no ledger.

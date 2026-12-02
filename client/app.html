@@ -32,7 +32,7 @@
   </div>
   <div class="grid2">
     <div class="panel" id="work">
-      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button><button data-t="pay">Pay</button></div>
+      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button><button data-t="pay">Pay</button><button data-t="request">Request</button></div>
 
       <div class="pane on" id="p-mint">
         <p class="lead">Send USDC to the vault and receive the same amount of kUSD. No toll on the way in.</p>
@@ -80,6 +80,26 @@
           <div class="row"><button class="mini" id="yCsv">Download CSV</button><button class="mini" id="yAll">Copy all links</button></div>
           <label class="chk"><input type="checkbox" id="yOk"><span>I have saved every link. Each one is the only key to its payment, and nobody can recover it for me.</span></label></div>
         <button class="btn solid go" id="yGo">Create payment links</button>
+      </div>
+
+      <div class="pane" id="p-request">
+        <div id="qMake">
+          <p class="lead">Ask for a payment with a link. The link carries one-time keys made in this browser, never your address. Once it is paid, the money sits in the pool as notes only this browser can claim.</p>
+          <label for="qA">Amount</label><div class="amt"><input id="qA" inputmode="numeric" placeholder="0" autocomplete="off"><span>kUSD</span></div>
+          <label for="qM">Memo · optional · the payer sees it</label><input id="qM" maxlength="60" placeholder="Brand design, November" autocomplete="off">
+          <div style="margin-top:14px"><div class="kv"><span>Paid as</span><b id="qN">…</b></div><div class="kv"><span>The payer needs</span><b>USDC or kUSD · one transaction</b></div><div class="kv"><span>You pay</span><b>nothing now · 0.30% when you claim</b></div></div>
+          <div class="notebox" id="qBox" hidden><span class="cap">your invoice link</span><code id="qLink"></code><div class="row"><button class="mini" id="qCopy">Copy link</button></div>
+            <p style="font-size:13px;line-height:1.5;margin-top:12px;color:var(--fog)">The keys for this invoice are saved under “Notes on this device”. Back them up: they are the only way to claim the payment.</p></div>
+          <button class="btn solid go" id="qGo">Create invoice link</button>
+          <div id="qList" style="margin-top:18px"></div>
+        </div>
+        <div id="qPay" hidden>
+          <p class="lead">You have been sent a KORE invoice. Paying it seals the amount in the shielded pool under keys only the recipient holds. Their address is not part of it.</p>
+          <div class="kv"><span>Memo</span><b id="vM"></b></div><div class="kv"><span>Amount</span><b id="vT"></b></div><div class="kv"><span>Status</span><b id="vS">checking…</b></div>
+          <label>Pay from</label><div class="seg" id="vSrc"><button data-s="usdc" class="on">USDC</button><button data-s="kusd">kUSD</button></div>
+          <button class="btn solid go" id="vGo">Pay invoice</button>
+          <p style="margin-top:16px;font-size:14px"><a href="/app#request" style="color:var(--q)">Create your own invoice →</a></p>
+        </div>
       </div>
 
       <div class="pane" id="p-trade">
@@ -131,14 +151,14 @@ if (!ready) { $('banner').hidden = false; $('banner').textContent = 'The KORE co
 const link = (a) => (a ? `<a href="${cfg.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${short(a, 8)}</a>` : 'not set');
 for (const [id, a] of [['aV', cfg.vault], ['aK', cfg.kusd], ['aP', cfg.pool], ['aH', cfg.hypePool], ['aD', cfg.dark], ['aU', cfg.usdc]]) $(id).innerHTML = link(a);
 $('net').textContent = `${cfg.network || 'Elysium'} · ${cfg.chainId}`; if (cfg.vault) $('mV').innerHTML = link(cfg.vault);
-if (!cfg.router) document.querySelector('[data-t=pay]').style.display = 'none';
+if (!cfg.router) { document.querySelector('[data-t=pay]').style.display = 'none'; document.querySelector('[data-t=request]').style.display = 'none'; }
 if (!hasDark) { document.querySelector('[data-a=hype]').disabled = true; document.querySelector('[data-t=trade]').style.display = 'none'; }
 
 // ---- tabs -------------------------------------------------------------------
-const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade', 'pay'];
+const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade', 'pay', 'request'];
 function tab(t) { document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t)); }
 document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { tab(b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }));
-function route() { const h = location.hash.slice(1); if (h.startsWith('note=')) { tab('claim'); $('cN').value = decodeURIComponent(h.slice(5)); history.replaceState(null, '', '/app#claim'); check(); } else if (TABS.includes(h)) tab(h); }
+function route() { const h = location.hash.slice(1); if (h.startsWith('note=')) { tab('claim'); $('cN').value = decodeURIComponent(h.slice(5)); history.replaceState(null, '', '/app#claim'); check(); } else if (h.startsWith('req=')) { tab('request'); openInvoice(h.slice(4)); } else if (TABS.includes(h)) { tab(h); if (h === 'request') showMake(); } }
 
 // ---- wallet -----------------------------------------------------------------
 async function connect() {
@@ -201,7 +221,7 @@ async function drawNotes() {
   $('notes').querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { const n = a[b.dataset.x]; if (!/claimed|traded/.test(n.status) && !confirm('Forget this note? If you have no other copy, its funds can never be claimed.')) return; save(load().filter((v) => v.note !== n.note)); drawNotes(); if (!load().length) location.reload(); }));
   if (!ready) return;
   a.forEach(async (n, i) => { try { const f = await locate(L.decodeNote(n.note)); const s = !f ? 'not sealed yet' : f.spent ? (n.status === 'traded' ? 'traded' : 'claimed') : `sealed · ring #${f.ringId} · ${f.k} deposits`;
-    if ($('ns' + i)) $('ns' + i).textContent = s; const st = s.startsWith('sealed') ? 'sealed' : s; if (st !== n.status) { const all = load(), m = all.find((v) => v.note === n.note); if (m) { m.status = st; save(all); } } } catch {} });
+    if ($('ns' + i)) $('ns' + i).textContent = s; const st = s.startsWith('sealed') ? 'sealed' : s; if (st !== n.status) { const all = load(), m = all.find((v) => v.note === n.note); if (m) { m.status = st; save(all); drawInv(); } } } catch {} });
 }
 
 // ---- seal -------------------------------------------------------------------
@@ -346,6 +366,50 @@ $('yGo').onclick = async () => {
     const tx = await C(cfg.router, ROUTER_ABI, signer)[paySrc === 'usdc' ? 'payFromUsdc' : 'payFromKusd'](...args); await tx.wait();
     toast('Paid ' + people(r.rows.length) + ' in one transaction'); $('yList').value = ''; resetPay(); drawNotes(); });
 };
+
+// ---- invoices: get paid by link without showing an address ---------------------------
+const b64u = { enc: (t) => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (t) => decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/')))) };
+const IKEY = 'kore_inv_' + cfg.chainId + '_' + (cfg.pool || '').toLowerCase();
+const loadI = () => { try { return JSON.parse(localStorage.getItem(IKEY) || '[]'); } catch { return []; } }, saveI = (a) => localStorage.setItem(IKEY, JSON.stringify(a));
+const splitLots = (units) => { const out = []; let r = units; for (const d of [10000n, 1000n, 100n, 10n]) while (r >= d) { out.push(d); r -= d; } return r === 0n ? out : null; };
+const lotText = (parts) => [10000n, 1000n, 100n, 10n].map((d) => [d, parts.filter((p) => p === d).length]).filter(([, n]) => n).map(([d, n]) => n + ' × ' + Number(d).toLocaleString('en-US')).join(' + ') + ' · ' + parts.length + (parts.length === 1 ? ' note' : ' notes');
+function invAmount() { const v = $('qA').value.replace(/,/g, '').trim(); if (!/^\d{1,7}$/.test(v)) return null; const units = BigInt(v); if (units <= 0n || units % 10n) return null; const parts = splitLots(units); return parts && parts.length <= MAX_PAY ? { units, parts } : null; }
+$('qA').oninput = () => { const a = invAmount(); $('qBox').hidden = true; $('qN').textContent = a ? lotText(a.parts) : $('qA').value ? 'a multiple of 10 that fits in ' + MAX_PAY + ' notes' : '…'; };
+function showMake() { $('qMake').hidden = false; $('qPay').hidden = true; drawInv(); drawNotes(); }
+function drawInv() { const inv = loadI(), all = load(); if (!inv.length) { $('qList').innerHTML = ''; return; }
+  $('qList').innerHTML = '<label>Your invoices</label>' + inv.map((v, i) => { const paid = v.notes.filter((n) => { const m = all.find((x) => x.note === n); return m && /^(sealed|claimed|traded)/.test(m.status); }).length;
+    return '<div class="kv" style="align-items:center"><span>' + esc(v.memo || 'Invoice') + ' · ' + Number(v.total).toLocaleString('en-US') + ' kUSD · <b style="color:' + (paid === v.notes.length ? 'var(--q)' : 'var(--fog)') + '">' + (paid === v.notes.length ? 'paid' : paid ? paid + ' of ' + v.notes.length + ' notes paid' : 'not paid yet') + '</b></span><button class="mini" data-q="' + i + '">copy link</button></div>'; }).join('');
+  $('qList').querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => copy(inv[b.dataset.q].link, 'invoice link'))); }
+$('qCopy').onclick = () => copy($('qLink').textContent, 'invoice link');
+$('qGo').onclick = () => { const a = invAmount(); if (!a) return toast('Enter an amount that is a multiple of 10 (up to ' + MAX_PAY + ' notes)', true);
+  const memo = $('qM').value.trim().slice(0, 60), notes = a.parts.map((d) => ({ d, x: L.randScalar() }));
+  const all = load(); for (const n of notes) all.unshift({ note: L.encodeNote(n.x), asset: 'usd', denom: (n.d * 1_000_000n).toString(), at: Date.now(), status: 'not sealed yet', label: memo || 'invoice' }); save(all);
+  const link = location.origin + '/app#req=' + b64u.enc('1|' + encodeURIComponent(memo) + '|' + notes.map((n) => { const p = L.pubOf(n.x); return n.d + ':' + p[0].toString(16) + ':' + p[1].toString(16); }).join(','));
+  const inv = loadI(); inv.unshift({ memo, total: a.units.toString(), link, at: Date.now(), notes: notes.map((n) => L.encodeNote(n.x)) }); saveI(inv);
+  $('qLink').textContent = link; $('qBox').hidden = false; $('qA').value = ''; $('qM').value = ''; $('qN').textContent = '…'; drawNotes(); drawInv(); toast('Invoice link ready'); };
+let invoice = null, invSrc = 'usdc';
+const invDue = () => invoice.items.filter((i) => !i.paid), invUnit = () => (invSrc === 'usdc' ? 'USDC' : 'kUSD');
+function drawPay() { if (!invoice) return; const due = invDue(), total = due.reduce((a, i) => a + i.denom, 0n), n = invoice.items.length, paid = n - due.length;
+  $('vS').textContent = invoice.checked ? (paid === n ? 'paid in full' : paid ? paid + ' of ' + n + ' notes already paid' : 'not paid yet') : 'checking…';
+  $('vGo').disabled = invoice.checked && !due.length; $('vGo').textContent = invoice.checked && !due.length ? 'This invoice is paid' : 'Pay ' + usd(total, 0) + ' ' + invUnit(); }
+$('vSrc').querySelectorAll('button').forEach((b) => (b.onclick = () => { invSrc = b.dataset.s; $('vSrc').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawPay(); }));
+async function checkInvoice() { if (!ready || !invoice) return; try { const pool = C(cfg.pool, POOL_ABI); for (const it of invoice.items) it.paid = (await pool.locate(it.p[0], it.p[1]))[0]; invoice.checked = true; } catch {} drawPay(); }
+function openInvoice(raw) { $('qMake').hidden = true; $('qPay').hidden = false; invoice = null;
+  try { const f = b64u.dec(raw).split('|'); if (f[0] !== '1' || f.length < 3) throw 0;
+    const items = f.slice(2).join('|').split(',').map((t) => { const [d, x, y] = t.split(':'); if (!/^\d{2,5}$/.test(d) || !/^[0-9a-f]{1,64}$/.test(x) || !/^[0-9a-f]{1,64}$/.test(y)) throw 0; return { denom: BigInt(d) * 1_000_000n, p: [BigInt('0x' + x), BigInt('0x' + y)], paid: false }; });
+    if (!items.length || items.length > MAX_PAY || items.some((i) => !LOTS.includes(i.denom) || !L.onCurve(i.p))) throw 0;
+    invoice = { memo: decodeURIComponent(f[1]).slice(0, 60), items, checked: false };
+    $('vM').textContent = invoice.memo || 'none'; $('vT').textContent = usd(items.reduce((a, i) => a + i.denom, 0n), 0) + ' kUSD · ' + items.length + (items.length === 1 ? ' note' : ' notes'); drawPay(); checkInvoice();
+  } catch { $('vM').textContent = ''; $('vT').textContent = ''; $('vS').textContent = 'this link is not a valid invoice'; $('vGo').disabled = true; } }
+$('vGo').onclick = async () => { if (!invoice) return; if (!cfg.router) return toast('Invoices are not available on this network yet', true); if (!(await need())) return;
+  await checkInvoice(); const due = invDue(), total = due.reduce((a, i) => a + i.denom, 0n); if (!due.length) return;
+  if (total > (invSrc === 'usdc' ? bal.usdc : bal.kusd)) return toast('You need ' + usd(total, 0) + ' ' + invUnit() + ' to pay this', true);
+  await run($('vGo'), async () => { await approve(invSrc === 'usdc' ? cfg.usdc : cfg.kusd, cfg.router, total); toast('Confirm the payment in your wallet');
+    const tx = await C(cfg.router, ROUTER_ABI, signer)[invSrc === 'usdc' ? 'payFromUsdc' : 'payFromKusd'](due.map((i) => i.denom), due.map((i) => i.p[0]), due.map((i) => i.p[1])); await tx.wait();
+    toast('Invoice paid'); await checkInvoice(); });
+  drawPay();
+};
+drawInv();
 
 route(); addEventListener('hashchange', route); refresh(); drawNotes(); drawOrders(); setInterval(refresh, 8000);
 </script></body></html>
