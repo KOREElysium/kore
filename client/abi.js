@@ -88,4 +88,26 @@ export const ROUTER_ABI = [
   'function payFromKusd(uint256[] denoms, uint256[] xs, uint256[] ys) returns (uint256)',
   'event Run(address indexed payer, uint256 notes, uint256 value, bool fromUsdc)',
 ];
+export const STAKING_ABI = [
+  'function kore() view returns (address)',
+  'function setup() view returns (address)',
+  'function initialised() view returns (bool)',
+  'function MIN_STAKED() view returns (uint256)',
+  'function totalStaked() view returns (uint256)',
+  'function staked(address) view returns (uint256)',
+  'function allRewardTokens() view returns (address[])',
+  'function pending(address user) view returns (address[] tokens, uint256[] amounts)',
+  'function uncounted(address token) view returns (uint256)',
+  'function totalPaid(address token) view returns (uint256)',
+  'function accounted(address token) view returns (uint256)',
+  'function init(address[] tokens)',
+  'function stake(uint256 amount)',
+  'function unstake(uint256 amount)',
+  'function claim()',
+  'function harvest()',
+  'event Staked(address indexed user, uint256 amount)',
+  'event Unstaked(address indexed user, uint256 amount)',
+  'event Claimed(address indexed user, address indexed token, uint256 amount)',
+  'event Counted(address indexed token, uint256 amount)',
+];
 export const WHYPE_ABI = ['function deposit() payable', 'function withdraw(uint256)'];

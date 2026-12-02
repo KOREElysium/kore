@@ -32,7 +32,7 @@
   </div>
   <div class="grid2">
     <div class="panel" id="work">
-      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button><button data-t="pay">Pay</button><button data-t="request">Request</button></div>
+      <div class="tabs"><button data-t="mint" class="on">Mint</button><button data-t="redeem">Redeem</button><button data-t="seal">Seal</button><button data-t="claim">Claim</button><button data-t="trade">Trade</button><button data-t="pay">Pay</button><button data-t="request">Request</button><button data-t="stake">Stake</button></div>
 
       <div class="pane on" id="p-mint">
         <p class="lead">Send USDC to the vault and receive the same amount of kUSD. No toll on the way in.</p>
@@ -102,6 +102,15 @@
         </div>
       </div>
 
+      <div class="pane" id="p-stake">
+        <p class="lead">Stake $KORE and earn the protocol's tolls: USDC from redeems, kUSD and HYPE from the shielded pools. Tolls reach the staking contract directly and are split by stake. No lock.</p>
+        <div class="kv"><span>Total staked</span><b id="ksTotal">…</b></div><div class="kv"><span>Your stake</span><b id="ksMine">…</b></div><div class="kv"><span>Your share of tolls</span><b id="ksShare">…</b></div><div class="kv"><span>$KORE in your wallet</span><b id="ksBal">…</b></div>
+        <label for="ksA">Amount</label><div class="amt"><input id="ksA" inputmode="decimal" placeholder="0" autocomplete="off"><button id="ksMax">max</button><span>KORE</span></div>
+        <div class="seg" style="margin-top:14px"><button id="ksStake" class="on">Stake</button><button id="ksUn">Unstake</button></div>
+        <label style="margin-top:22px">Tolls you have earned</label><div id="ksPend"><div class="kv"><span>Connect a wallet to see them</span><b></b></div></div>
+        <button class="btn solid go" id="ksClaim">Claim tolls</button>
+      </div>
+
       <div class="pane" id="p-trade">
         <p class="lead">Trade kUSD against HYPE in sealed batches. Your order is funded by a note, so nobody sees who placed it, and its price stays hidden until the batch closes. Everyone filled in a batch gets the same price.</p>
         <div class="phase"><div><span>Batch</span><b id="tB">…</b></div><div><span>Closes in</span><b id="tC">…</b></div><div><span>Orders in it</span><b id="tO">…</b></div></div>
@@ -129,7 +138,7 @@
 <script type="module">
 import { chrome, $, api, usd, short, toast, copy, config } from '/common.js';
 import * as L from '/lsag.js';
-import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ROUTER_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ROUTER_ABI, STAKING_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
 chrome();
 const E = window.ethers, cfg = await config(), ready = !!(cfg.vault && cfg.pool && cfg.kusd), hasDark = !!(cfg.dark && cfg.hypePool && cfg.whype);
 // The public RPC allows a few requests a second and refuses batches: send reads one at a time, spaced out.
@@ -151,12 +160,13 @@ if (!ready) { $('banner').hidden = false; $('banner').textContent = 'The KORE co
 const link = (a) => (a ? `<a href="${cfg.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${short(a, 8)}</a>` : 'not set');
 for (const [id, a] of [['aV', cfg.vault], ['aK', cfg.kusd], ['aP', cfg.pool], ['aH', cfg.hypePool], ['aD', cfg.dark], ['aU', cfg.usdc]]) $(id).innerHTML = link(a);
 $('net').textContent = `${cfg.network || 'Elysium'} · ${cfg.chainId}`; if (cfg.vault) $('mV').innerHTML = link(cfg.vault);
+if (!cfg.staking || !cfg.mint) document.querySelector('[data-t=stake]').style.display = 'none';
 if (!cfg.router) { document.querySelector('[data-t=pay]').style.display = 'none'; document.querySelector('[data-t=request]').style.display = 'none'; }
 if (!hasDark) { document.querySelector('[data-a=hype]').disabled = true; document.querySelector('[data-t=trade]').style.display = 'none'; }
 
 // ---- tabs -------------------------------------------------------------------
-const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade', 'pay', 'request'];
-function tab(t) { document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t)); }
+const TABS = ['mint', 'redeem', 'seal', 'claim', 'trade', 'pay', 'request', 'stake'];
+function tab(t) { if (t === 'stake') setTimeout(() => refreshStake(), 0); document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t)); }
 document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => { tab(b.dataset.t); history.replaceState(null, '', '#' + b.dataset.t); }));
 function route() { const h = location.hash.slice(1); if (h.startsWith('note=')) { tab('claim'); $('cN').value = decodeURIComponent(h.slice(5)); history.replaceState(null, '', '/app#claim'); check(); } else if (h.startsWith('req=')) { tab('request'); openInvoice(h.slice(4)); } else if (TABS.includes(h)) { tab(h); if (h === 'request') showMake(); } }
 
@@ -410,6 +420,24 @@ $('vGo').onclick = async () => { if (!invoice) return; if (!cfg.router) return t
   drawPay();
 };
 drawInv();
+
+// ---- staking: stake $KORE, earn the tolls ---------------------------------------------
+const KS = { USDC: [cfg.usdc, 6], kUSD: [cfg.kusd, 6], HYPE: [cfg.whype, 18] }, ksName = (a) => Object.entries(KS).find(([, v]) => (v[0] || '').toLowerCase() === a.toLowerCase()) || ['token', [a, 18]];
+const k18 = (v, dp = 2) => Number(E.formatUnits(v, 18)).toLocaleString('en-US', { maximumFractionDigits: dp });
+let ks = { total: 0n, mine: 0n, bal: 0n, pend: null };
+async function refreshStake() { if (!cfg.staking || !ready) return; try { const st = C(cfg.staking, STAKING_ABI); ks.total = await st.totalStaked(); $('ksTotal').textContent = k18(ks.total, 0) + ' KORE';
+    if (account) { ks.mine = await st.staked(account); ks.bal = await C(cfg.mint, ERC20_ABI).balanceOf(account); ks.pend = await st.pending(account);
+      $('ksMine').textContent = k18(ks.mine) + ' KORE'; $('ksBal').textContent = k18(ks.bal) + ' KORE'; $('ksShare').textContent = ks.total > 0n ? (Number((ks.mine * 1000000n) / ks.total) / 10000).toFixed(2) + '%' : '0.00%';
+      $('ksPend').innerHTML = ks.pend.tokens.map((t, i) => { const [n, [, dp]] = ksName(t), v = Number(E.formatUnits(ks.pend.amounts[i], dp)); return '<div class="kv"><span>' + n + '</span><b>' + v.toLocaleString('en-US', { maximumFractionDigits: dp === 6 ? 4 : 6 }) + '</b></div>'; }).join('');
+      $('ksClaim').disabled = !ks.pend.amounts.some((v) => v > 0n); } } catch {} }
+$('ksMax').onclick = () => { $('ksA').value = E.formatUnits(ks.bal, 18); };
+const ksAmount = () => { try { const t = $('ksA').value.replace(/,/g, '').trim(); return t && /^\d*\.?\d{0,18}$/.test(t) ? E.parseUnits(t, 18) : 0n; } catch { return 0n; } };
+$('ksStake').onclick = async () => { if (!(await need())) return; await refreshStake(); const a = ksAmount(); if (a <= 0n) return toast('Enter an amount of KORE', true); if (a > ks.bal) return toast('You hold ' + k18(ks.bal) + ' KORE', true);
+  await run($('ksStake'), async () => { await approve(cfg.mint, cfg.staking, a); toast('Confirm the stake in your wallet'); await (await C(cfg.staking, STAKING_ABI, signer).stake(a)).wait(); toast('Staked ' + k18(a) + ' KORE'); $('ksA').value = ''; }); refreshStake(); };
+$('ksUn').onclick = async () => { if (!(await need())) return; await refreshStake(); const a = ksAmount(); if (a <= 0n) return toast('Enter an amount of KORE', true); if (a > ks.mine) return toast('You have ' + k18(ks.mine) + ' KORE staked', true);
+  await run($('ksUn'), async () => { toast('Confirm in your wallet'); await (await C(cfg.staking, STAKING_ABI, signer).unstake(a)).wait(); toast('Unstaked ' + k18(a) + ' KORE'); $('ksA').value = ''; }); refreshStake(); };
+$('ksClaim').onclick = async () => { if (!(await need())) return; await run($('ksClaim'), async () => { toast('Confirm the claim in your wallet'); await (await C(cfg.staking, STAKING_ABI, signer).claim()).wait(); toast('Tolls claimed'); }); refreshStake(); };
+setInterval(() => { if ($('p-stake').classList.contains('on')) refreshStake(); }, 12000);
 
 route(); addEventListener('hashchange', route); refresh(); drawNotes(); drawOrders(); setInterval(refresh, 8000);
 </script></body></html>

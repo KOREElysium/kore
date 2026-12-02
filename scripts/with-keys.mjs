@@ -14,6 +14,6 @@ const deployer = wallet('DEPLOYER'), toll = wallet('TOLL'), relayer = wallet('RE
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'https://rpc.elysium.kinetiq.xyz');
 for (const [n, w] of [['deployer', deployer], ['toll', toll], ['relayer', relayer]]) console.log(n.padEnd(9), w.address, ethers.formatEther(await provider.getBalance(w.address)), 'HYPE · nonce', await provider.getTransactionCount(w.address));
 console.log('');
-const args = process.argv.slice(2), script = args.includes('--router') ? 'scripts/deploy-router.mjs' : 'scripts/deploy.mjs';
-const r = spawnSync(process.execPath, [script, ...args.filter((x) => x !== '--router')], { env: { ...process.env, SINK: toll.address, DEPLOYER_KEY: deployer.key }, stdio: 'inherit' });
+const args = process.argv.slice(2), script = args.includes('--v2') ? 'scripts/deploy-v2.mjs' : args.includes('--router') ? 'scripts/deploy-router.mjs' : 'scripts/deploy.mjs';
+const r = spawnSync(process.execPath, [script, ...args.filter((x) => x !== '--router' && x !== '--v2')], { env: { ...process.env, SINK: toll.address, DEPLOYER_KEY: deployer.key }, stdio: 'inherit' });
 process.exit(r.status ?? 1);

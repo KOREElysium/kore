@@ -17,8 +17,8 @@ const EXPLORER = process.env.EXPLORER || 'https://elysium.kinetiq.xyz/explorer';
 const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || '');
 const dep = (() => { const f = path.join(ROOT, 'deployments', CHAIN_ID + '.json'); try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; } catch { return {}; } })();
 const pick = (env, key) => (isAddr(process.env[env]) ? process.env[env] : dep[key] || '');
-const VAULT = pick('VAULT_ADDR', 'vault'), POOL = pick('POOL_ADDR', 'pool'), HYPE_POOL = pick('HYPE_POOL_ADDR', 'hypePool'), DARK = pick('DARK_ADDR', 'dark'), ROUTER = pick('ROUTER_ADDR', 'router');
-const KORE_MINT = isAddr(process.env.KORE_MINT) ? process.env.KORE_MINT : '';
+const VAULT = pick('VAULT_ADDR', 'vault'), POOL = pick('POOL_ADDR', 'pool'), HYPE_POOL = pick('HYPE_POOL_ADDR', 'hypePool'), DARK = pick('DARK_ADDR', 'dark'), ROUTER = pick('ROUTER_ADDR', 'router'), STAKING = pick('STAKING_ADDR', 'staking');
+const KORE_MINT = isAddr(process.env.KORE_MINT) ? process.env.KORE_MINT : dep.kore || '0xbb91a61e741ffc1c34fc89cda423df4803064a48';
 const X_URL = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]{1,15}$/.test(process.env.X_URL || '') ? process.env.X_URL : '';
 const GH_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(process.env.GH_URL || '') ? process.env.GH_URL : 'https://github.com/KOREElysium/kore';
 const RELAY_FEE = BigInt(process.env.RELAY_FEE || 500_000); // kUSD base units (6 dp): 0.50 kUSD
@@ -52,7 +52,7 @@ const relayerAddr = relayer ? await relayer.getAddress() : '';
 
 const addrs = {};
 const config = () => ({ chainId: CHAIN_ID, chainHex: '0x' + CHAIN_ID.toString(16), rpcUrl: RPC_URL, explorer: EXPLORER, network: process.env.NETWORK || (CHAIN_ID === 99901 ? 'Elysium' : 'Local chain'), gas: 'HYPE',
-  vault: VAULT, pool: POOL, hypePool: HYPE_POOL, dark: DARK, router: ROUTER, kusd: addrs.kusd || '', usdc: addrs.usdc || '', whype: addrs.whype || '', sink: addrs.sink || '', period: addrs.period || 0,
+  vault: VAULT, pool: POOL, hypePool: HYPE_POOL, dark: DARK, router: ROUTER, staking: STAKING, kusd: addrs.kusd || '', usdc: addrs.usdc || '', whype: addrs.whype || '', sink: addrs.sink || '', period: addrs.period || 0,
   mint: KORE_MINT, x: X_URL, gh: GH_URL, relayer: relayerAddr, relayFee: RELAY_FEE.toString(), relayFeeHype: RELAY_FEE_HYPE.toString() });
 let stats = { live: false }, statsAt = 0, pending = null;
 
@@ -136,6 +136,11 @@ async function keeper() {
       for (let n = 0; n < os.length; n++) if (os[n].revealed && !os[n].closed) await sendTx(dark, 'payout', [info.ids[n]]).then((r) => provider.waitForTransaction(r.tx)).catch(() => {}); }
   } catch (e) { console.error('[keeper]', e.shortMessage || e.message); }
 }
+// Sweeper: redeem tolls sit in the vault as surplus until someone calls sweep, which sends them to the toll address
+// (the staking contract). Anyone can call it; the relayer does so whenever at least SWEEP_MIN has built up.
+const SWEEP_MIN = BigInt(process.env.SWEEP_MIN || 1_000_000); // USDC base units: 1.00 USDC
+async function sweeper() { if (!vault || !relayer) return; try { if ((await vault.surplus()) >= SWEEP_MIN) await sendTx(vault, 'sweep', []).then((r) => provider.waitForTransaction(r.tx)); } catch (e) { console.error('[sweeper]', e.shortMessage || e.message); } }
+if (vault && relayer) setInterval(sweeper, +(process.env.SWEEP_MS || (CHAIN_ID === 99901 ? 300_000 : 20_000)));
 if (dark && relayer) { let busy = false; setInterval(async () => { if (busy) return; busy = true; await keeper(); busy = false; }, +(process.env.KEEPER_MS || (CHAIN_ID === 99901 ? 30_000 : 15_000))); }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };

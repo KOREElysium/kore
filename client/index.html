@@ -6,7 +6,7 @@
 <link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Geist+Mono:wght@400&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/landing.css">
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body class="has-ann">
-<div class="ann"><b>New</b><span>KORE MCP: private dollars for AI agents. Mint, pay, invoice and claim from any agent, with keys kept on your machine.</span><a href="/docs#agents">Set it up</a></div>
+<div class="ann"><b>New</b><span>Staking is open: stake $KORE and earn the protocol's tolls in USDC, kUSD and HYPE. No lock.</span><a href="/app#stake">Stake $KORE</a></div>
 <div class="soc"><a href="/app">app</a><a href="/docs">docs</a></div>
 <div class="prog"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="25" fill="none" stroke="currentColor" stroke-opacity=".25"/><circle id="pc" cx="27" cy="27" r="25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="157.1" stroke-dashoffset="157.1"/></svg><span id="pt">0%</span></div>
 
@@ -99,11 +99,11 @@
 </div></section>
 
 <section class="blk" id="token"><div class="wrap">
-  <h2>Where $KORE comes in</h2><p class="sub">The protocol charges two tolls. Both are paid to one address that is fixed inside the contracts at deployment and can never be changed.</p>
+  <h2>Where $KORE comes in</h2><p class="sub">The protocol charges two tolls. Both are paid straight to the staking contract, whose address is fixed inside every contract at deployment and can never be changed.</p>
   <div class="rw">
-    <div class="rv"><span class="cap">01 · redeem toll</span><h4>0.30% on redeem</h4><p>When kUSD is redeemed the vault keeps 0.30% as surplus above full backing. Anyone can call sweep to send that surplus, and nothing else, to the toll address.</p><a href="/docs#tolls">How sweep works →</a></div>
-    <div class="rv"><span class="cap">02 · pool toll</span><h4>0.30% on claim</h4><p>Each withdrawal from the shielded pool sends 0.30% of its denomination, in kUSD, to the same toll address.</p><a href="/docs#pool">Pool mechanics →</a></div>
-    <div class="rv"><span class="cap">03 · $kore</span><h4>The buyback budget</h4><p>The toll address is the budget for buying $KORE on the open market and burning it. Its balance and every transaction it makes are public.</p><a id="sinkL" href="/docs#tolls">Toll address →</a></div>
+    <div class="rv"><span class="cap">01 · redeem toll</span><h4>0.30% on redeem</h4><p>When kUSD is redeemed the vault keeps 0.30% as surplus above full backing. Anyone can call sweep to send that surplus, and nothing else, to the staking contract.</p><a href="/docs#tolls">How sweep works →</a></div>
+    <div class="rv"><span class="cap">02 · pool toll</span><h4>0.30% on claim</h4><p>Each withdrawal from the shielded pool sends 0.30% of its denomination to the staking contract: kUSD from the kUSD pool, HYPE from the HYPE pool.</p><a href="/docs#pool">Pool mechanics →</a></div>
+    <div class="rv"><span class="cap">03 · $kore</span><h4>Stake it, earn them</h4><p>Whatever tolls arrive are split among $KORE stakers by stake, in the tokens they were paid in. No lock, no owner, and nothing is printed to pay you.</p><a id="sinkL" href="/app#stake">Stake $KORE →</a></div>
   </div>
   <div class="rwbar rv"><b>Minting kUSD is <em>free</em>. Sealing it is <em>free</em>.</b><span class="cap">tolls apply on the way out only</span></div>
 </div></section>
@@ -134,7 +134,8 @@
     <details><summary>What is a note?</summary><p>The secret key of one sealed deposit, written as text. Whoever holds the note can claim that deposit, once, to any address. You can keep it and claim later, or hand it to someone as payment. Notes are created in your browser and never sent to this site. If you lose a note, the deposit it controls cannot be recovered by anyone.</p></details>
     <details><summary>How does a claim work without gas?</summary><p>The ring signature covers the recipient, the relayer and the relay fee, so the relayer can submit the transaction but cannot change where the money goes or how much it takes. The fee is paid out of the claimed kUSD. If you would rather not use the relayer, claim from your own wallet and pay the gas in HYPE.</p></details>
     <details><summary>Does kUSD hold its peg?</summary><p>One kUSD always redeems for one USDC less the 0.30% toll, straight from the vault, with no queue and no approval. That puts a floor of about $0.997 under it for as long as USDC is worth a dollar. kUSD takes on USDC's own risks: if USDC lost its peg or its issuer froze the vault's balance, kUSD would follow.</p></details>
-    <details><summary>What does $KORE do?</summary><p>Tolls from redeems and pool withdrawals accrue to a single toll address fixed in the contracts. That address is the budget for buying $KORE on the market and burning it. Holding $KORE gives no claim on the vault: the USDC belongs to kUSD holders only.</p></details>
+    <details><summary>What does $KORE do?</summary><p>Staked $KORE earns the protocol's tolls. The staking contract is the toll address written into the vault, both shielded pools and the dark pool, so every toll is sent to it by those contracts, not by a person. Tolls are split among stakers in proportion to stake and paid in the token they arrived in: USDC from redeems, kUSD and HYPE from the pools. There is no lock: you can unstake at any time and keep what you earned. The amount depends entirely on how much the protocol is used, so there is no fixed rate. Holding $KORE gives no claim on the vault: the USDC belongs to kUSD holders only.</p></details>
+    <details><summary>How does staking pay out?</summary><p>When a toll reaches the staking contract it is counted the next time anyone stakes, unstakes, claims or calls harvest, and shared among whoever is staked at that moment. Someone who stakes afterwards gets none of it. Claiming sends you everything you have earned in all three tokens in one transaction. The contract has no owner and no function that moves a stake except your own unstake. Tolls that arrive while fewer than 1 KORE is staked wait in the contract for the next stakers.</p></details>
     <details><summary>What are the risks?</summary><p>The contracts are open source and tested but have not been audited yet. A bug in any of them could lose funds. The pool's privacy depends on other people using the same ring. A lost note is a lost deposit. And kUSD inherits USDC's risks. Read the contracts, start small, and keep your notes backed up.</p></details>
   </div>
   <div class="last"><h2 class="big" style="margin:0 auto">Hold dollars. Keep your business yours.</h2><div class="row"><a class="b l" href="/app">Open App</a><a class="b" href="/docs">Documentation</a><span class="ca" id="ca"></span></div></div>
@@ -174,7 +175,7 @@ $('track').innerHTML = [...USES, ...USES].map(([c, t, p]) => `<div class="orb"><
 const big = (v) => { const n = Number(v) / 1e6; return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : n.toLocaleString('en-US', { maximumFractionDigits: 0 }); };
 async function live() { try { const s = await api('/api/stats'); if (!s.live) return; $('pill').innerHTML = `Live on Elysium · block <b style="color:var(--ice);font-weight:500">${s.block.toLocaleString()}</b>`; $('nR').textContent = '$' + big(s.reserves); $('nS').textContent = big(s.supply); $('nB').textContent = (s.backing * 100).toFixed(2) + '%'; $('nP').textContent = big(s.sealed); $('nD').textContent = (s.deposits - s.withdrawals).toLocaleString(); } catch {} }
 live(); setInterval(live, 15000);
-config().then((c) => { caBar($('ca'), c.mint); const a = (id, addr) => { if (addr) $(id).innerHTML = `<a href="${c.explorer}/address/${addr}" target="_blank" rel="noopener" style="color:var(--q)">${addr}</a>`; }; a('aV', c.vault); a('aP', c.pool); if (c.sink) { $('sinkL').href = `${c.explorer}/address/${c.sink}`; $('sinkL').target = '_blank'; $('sinkL').textContent = `Toll address ${short(c.sink)} →`; } });
+config().then((c) => { caBar($('ca'), c.mint); const a = (id, addr) => { if (addr) $(id).innerHTML = `<a href="${c.explorer}/address/${addr}" target="_blank" rel="noopener" style="color:var(--q)">${addr}</a>`; }; a('aV', c.vault); a('aP', c.pool); });
 
 // ---------- 3D: liquid-chrome mark ----------
 import('three').then(async (THREE) => {

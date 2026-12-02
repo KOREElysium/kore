@@ -5,7 +5,7 @@
 <style>.prose{max-width:820px}.prose h3{scroll-margin-top:110px}.prose ul{margin:0 0 16px 20px;color:var(--fog);line-height:1.7}.prose li{margin-bottom:6px}.prose table{margin:0 0 20px}.prose td{word-break:normal}.prose td:first-child{text-transform:none;letter-spacing:0;font-size:13px;color:var(--ice)}.toc{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:34px}</style></head><body>
 <main class="app wrap">
   <div class="pagehead"><h1>Documentation</h1></div>
-  <div class="toc"><a class="tag" href="#overview">overview</a><a class="tag" href="#contracts">contracts</a><a class="tag" href="#pool">pool</a><a class="tag" href="#dark">dark pool</a><a class="tag" href="#notes">notes</a><a class="tag" href="#payroll">payroll</a><a class="tag" href="#invoices">invoices</a><a class="tag" href="#agents">agents</a><a class="tag" href="#tolls">tolls</a><a class="tag" href="#api">api</a><a class="tag" href="#run">run it</a><a class="tag" href="#risks">risks</a></div>
+  <div class="toc"><a class="tag" href="#overview">overview</a><a class="tag" href="#contracts">contracts</a><a class="tag" href="#pool">pool</a><a class="tag" href="#dark">dark pool</a><a class="tag" href="#notes">notes</a><a class="tag" href="#payroll">payroll</a><a class="tag" href="#invoices">invoices</a><a class="tag" href="#agents">agents</a><a class="tag" href="#tolls">tolls</a><a class="tag" href="#staking">staking</a><a class="tag" href="#api">api</a><a class="tag" href="#run">run it</a><a class="tag" href="#risks">risks</a></div>
   <div class="prose">
     <h3 id="overview">Overview</h3>
     <p>KORE is four contracts on Elysium (chain id 99901, gas paid in HYPE). The <b>vault</b> holds USDC and issues kUSD against it 1:1. Two <b>shielded pools</b>, one for kUSD and one for wrapped HYPE, take fixed amounts under one-time keys and pay them out against ring signatures, which hides which deposit a withdrawal comes from. The <b>dark pool</b> trades kUSD against HYPE in sealed batches funded from those pools.</p>
@@ -74,8 +74,15 @@ claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs
     <p>What leaves the machine: signed transactions to Elysium, and for a claim, a ring signature with the recipient address sent to the relayer. The relayer can submit or refuse that claim. It cannot redirect it and never sees the note.</p>
 
     <h3 id="tolls">Tolls</h3>
-    <div class="tbl"><table><tr><td>Mint</td><td>none</td></tr><tr><td>Seal (pool deposit)</td><td>none</td></tr><tr><td>Redeem</td><td>0.30% in USDC, left in the vault as surplus until <code>sweep</code></td></tr><tr><td>Claim (pool withdrawal)</td><td>0.30% of the denomination in kUSD, sent to the toll address</td></tr><tr><td>Dark pool order</td><td>none beyond the 0.30% pool toll on the note that funds it</td></tr><tr><td>Unrevealed order</td><td>1% of the order when it is reclaimed</td></tr><tr><td>Relayer</td><td>a flat fee in kUSD shown in the app, paid only when you use it</td></tr></table></div>
-    <p>The toll address is set in every constructor and cannot be changed. It is the budget for buying $KORE on the market and burning it, and its balance and transactions are visible on the explorer. $KORE carries no claim on the vault's USDC.</p>
+    <div class="tbl"><table><tr><td>Mint</td><td>none</td></tr><tr><td>Seal (pool deposit)</td><td>none</td></tr><tr><td>Redeem</td><td>0.30% in USDC, left in the vault as surplus until <code>sweep</code></td></tr><tr><td>Claim (pool withdrawal)</td><td>0.30% of the denomination, sent to the staking contract (kUSD from the kUSD pool, HYPE from the HYPE pool)</td></tr><tr><td>Dark pool order</td><td>none beyond the 0.30% pool toll on the note that funds it</td></tr><tr><td>Unrevealed order</td><td>1% of the order when it is reclaimed</td></tr><tr><td>Relayer</td><td>a flat fee in kUSD shown in the app, paid only when you use it</td></tr></table></div>
+    <p>The toll address is set in every constructor and cannot be changed. It is the staking contract. $KORE carries no claim on the vault's USDC.</p>
+
+    <h3 id="staking">Staking</h3>
+    <p><code>KoreStaking</code> holds staked $KORE and receives every toll. It has four functions that change state:</p>
+    <ul><li><code>stake(amount)</code> pulls $KORE from you (approve first).</li><li><code>unstake(amount)</code> sends it back. There is no lock and no fee.</li><li><code>claim()</code> pays everything you have earned, in every reward token, in one transaction.</li><li><code>harvest()</code> counts tolls that have arrived since the last count. Anyone can call it; stake, unstake and claim call it first.</li></ul>
+    <p>Reward tokens are USDC, kUSD and wrapped HYPE, set once at deployment. When tolls are counted they are divided by the total staked at that moment, so a stake earns only on tolls counted while it is in. Tolls that arrive while less than 1 KORE is staked wait for the next stakers. Rewards are only tokens the contract has received: nothing is minted, and there is no fixed rate.</p>
+    <p>No owner, no pause, no upgrade, and no function that moves a stake other than the staker's own <code>unstake</code>.</p>
+    <div class="tbl"><table><tr><td>$KORE</td><td id="aKo">…</td></tr><tr><td>Staking</td><td id="aSt">…</td></tr></table></div>
 
     <h3 id="api">API</h3>
     <pre>GET  /api/config   chain id, RPC, explorer, contract addresses, relayer address and fee
@@ -99,5 +106,5 @@ npm run dev          # local chain, contracts, relayer and this site on :8350</p
 </main>
 <script type="module">
 import { chrome, config, $ } from '/common.js'; chrome();
-config().then((c) => { for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
+config().then((c) => { for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink], ['aKo', c.mint], ['aSt', c.staking]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
 </script></body></html>

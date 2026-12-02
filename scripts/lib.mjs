@@ -14,11 +14,13 @@ const art = (n) => {
 
 export const HYPE_DENOMS = [1n, 10n, 100n, 1_000n].map((d) => d * 10n ** 17n); // 0.1, 1, 10, 100 HYPE
 /** Deploys the vault (which creates kUSD), the kUSD pool, the HYPE pool and the dark pool. Pass `usdc: null` / `whype: null` to deploy mocks on a local chain. */
-export async function deployAll(signer, { usdc, whype, sink, denoms = DENOMS, hypeDenoms = HYPE_DENOMS, period = 300, log = () => {} }) {
+/** Pass `kore` (the $KORE token) to deploy KoreStaking and make it the toll address of every contract; then `sink` is ignored. */
+export async function deployAll(signer, { usdc, whype, sink, kore, denoms = DENOMS, hypeDenoms = HYPE_DENOMS, period = 300, log = () => {} }) {
   const d = async (n, args) => {
     const a = art(n), c = await new ethers.ContractFactory(a.abi, a.bytecode.object, signer).deploy(...args);
     await c.waitForDeployment(); log(`${n} deployed at ${await c.getAddress()}`); return c;
   };
+  let staking = null; if (kore) { staking = await d('KoreStaking', [kore]); sink = await staking.getAddress(); }
   if (!usdc) usdc = await (await d('MockUSDC', [])).getAddress();
   const vault = await d('KoreVault', [usdc, sink]);
   const kusd = await vault.kusd();
@@ -27,7 +29,8 @@ export async function deployAll(signer, { usdc, whype, sink, denoms = DENOMS, hy
   const hypePool = await d('KorePool', [whype, sink, hypeDenoms]);
   const dark = await d('KoreDark', [await pool.getAddress(), await hypePool.getAddress(), kusd, whype, sink, period]);
   const router = await d('KoreRouter', [await vault.getAddress(), await pool.getAddress()]);
-  return { usdc, whype, sink, vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
+  if (staking) { await (await staking.init([usdc, kusd, whype])).wait(); log('KoreStaking reward tokens set: USDC, kUSD, wrapped HYPE'); }
+  return { usdc, whype, sink, ...(staking ? { staking: sink, kore } : {}), vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
 }
 
 /** Deploys only the router, against a vault and kUSD pool that already exist. */
