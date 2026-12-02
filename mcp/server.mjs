@@ -21,13 +21,15 @@ import { webcrypto } from 'node:crypto';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import { ethers } from 'ethers';
 import * as L from '../client/lsag.js';
-import { ERC20_ABI, VAULT_ABI, POOL_ABI, ROUTER_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '../client/abi.js';
+import * as S from '../client/stealth.js';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, ROUTER_ABI, INBOX_ABI, INBOX_HYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '../client/abi.js';
 
 const VERSION = '0.1.0', SITE = (process.env.KORE_SITE || 'https://koreelysium.org').replace(/\/+$/, ''), HOME = process.env.KORE_HOME || path.join(os.homedir(), '.kore');
 const log = (...a) => process.stderr.write('[kore-mcp] ' + a.join(' ') + '\n'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const U = 1_000_000n, LOTS = [10000n, 1000n, 100n, 10n], MAX_NOTES = 32, coder = ethers.AbiCoder.defaultAbiCoder();
 const hash5 = (m, a, b, c, d) => BigInt(ethers.keccak256(coder.encode(['bytes32', 'uint256', 'uint256', 'uint256', 'uint256'], [ethers.toBeHex(m, 32), a, b, c, d])));
-const usd = (v) => ethers.formatUnits(v, 6);
+const usd = (v) => ethers.formatUnits(v, 6), amt = (v, asset) => (asset === 'hype' ? ethers.formatEther(v) + ' HYPE' : usd(v) + ' kUSD');
+const hs = S.makeHs(ethers), HLOTS = [1000n, 100n, 10n, 1n].map((x) => x * 10n ** 17n);
 const b64u = { enc: (t) => Buffer.from(t, 'utf8').toString('base64url'), dec: (t) => Buffer.from(t, 'base64url').toString('utf8') };
 
 // ---- chain access, set up on first use -------------------------------------------------
@@ -41,7 +43,7 @@ async function chain() {
   const provider = new Spaced(process.env.KORE_RPC || cfg.rpcUrl, cfg.chainId, { staticNetwork: true, batchMaxCount: 1 });
   const wallet = process.env.KORE_PRIVATE_KEY ? new ethers.NonceManager(new ethers.Wallet(process.env.KORE_PRIVATE_KEY, provider)) : null;
   const C = (addr, abi, s = provider) => new ethers.Contract(addr, abi, s);
-  ctx = { cfg, provider, wallet, address: wallet ? await wallet.getAddress() : '', pool: C(cfg.pool, POOL_ABI), vault: C(cfg.vault, VAULT_ABI), usdc: C(cfg.usdc, ERC20_ABI), kusd: C(cfg.kusd, ERC20_ABI), C };
+  ctx = { cfg, provider, wallet, address: wallet ? await wallet.getAddress() : '', pool: C(cfg.pool, POOL_ABI), hypePool: cfg.hypePool ? C(cfg.hypePool, POOL_ABI) : null, vault: C(cfg.vault, VAULT_ABI), usdc: C(cfg.usdc, ERC20_ABI), kusd: C(cfg.kusd, ERC20_ABI), C };
   return ctx;
 }
 const needWallet = (c) => { if (!c.wallet) throw new Error('this tool moves funds from a wallet: set KORE_PRIVATE_KEY for the KORE MCP server'); };
@@ -57,9 +59,11 @@ function splitLots(amount) { const t = String(amount).replace(/,/g, '').trim(); 
   const out = []; for (const d of LOTS) while (r >= d) { out.push(d); r -= d; } if (out.length > MAX_NOTES) throw new Error(`that amount needs ${out.length} notes; one transaction holds ${MAX_NOTES}. Use a rounder amount or split it.`); return out; }
 const units = (amount) => { const t = String(amount).replace(/,/g, '').trim(); if (!/^\d+(\.\d{1,6})?$/.test(t)) throw new Error('amount must be a number with up to 6 decimals'); const v = ethers.parseUnits(t, 6); if (v <= 0n) throw new Error('amount must be above zero'); return v; };
 async function approve(c, token, spender, amount) { const t = c.C(token, ERC20_ABI, c.wallet); if ((await t.allowance(c.address, spender)) >= amount) return; await (await t.approve(spender, amount)).wait(); }
-async function locate(c, x) { const p = L.pubOf(x), loc = await c.pool.locate(p[0], p[1]); if (!loc[0]) return null;
-  const r = await c.pool.ring(loc[1], loc[2]), h = [r.hx, r.hy], image = L.imageOf(x, h);
-  return { denom: loc[1], ringId: loc[2], ring: r.xs.map((v, i) => [v, r.ys[i]]), h, image, spent: await c.pool.isSpent(image[0], image[1]) }; }
+async function locate(c, x) { const p = L.pubOf(x); let pool = c.pool, asset = 'usd', loc = await pool.locate(p[0], p[1]); if (!loc[0] && c.hypePool) { pool = c.hypePool; asset = 'hype'; loc = await pool.locate(p[0], p[1]); } if (!loc[0]) return null;
+  const r = await pool.ring(loc[1], loc[2]), h = [r.hx, r.hy], image = L.imageOf(x, h);
+  return { pool, asset, denom: loc[1], ringId: loc[2], ring: r.xs.map((v, i) => [v, r.ys[i]]), h, image, spent: await pool.isSpent(image[0], image[1]) }; }
+// The agent's KORE address key: from the wallet's signature when there is a wallet (the same address the app shows), otherwise random. Kept in the local store.
+async function addrKey(c) { const s = load(c); if (s.addressKey) return BigInt(s.addressKey); const k = c.wallet ? S.secretFromSig(ethers, await c.wallet.signMessage(S.ADDRESS_MESSAGE('koreelysium.org'))) : L.randScalar(); s.addressKey = k.toString(); save(c, s); return k; }
 function parseInvoice(link) { const raw = String(link || '').trim().split('#req=').pop(), f = b64u.dec(raw).split('|'); if (f[0] !== '1' || f.length < 3) throw new Error('that is not a KORE invoice link');
   const items = f.slice(2).join('|').split(',').map((t) => { const [d, x, y] = t.split(':'); if (!/^\d{2,5}$/.test(d || '') || !/^[0-9a-f]{1,64}$/.test(x || '') || !/^[0-9a-f]{1,64}$/.test(y || '')) throw new Error('that is not a KORE invoice link'); return { denom: BigInt(d) * U, p: [BigInt('0x' + x), BigInt('0x' + y)] }; });
   if (!items.length || items.length > MAX_NOTES || items.some((i) => !LOTS.includes(i.denom / U) || !L.onCurve(i.p))) throw new Error('that invoice link is malformed');
@@ -71,14 +75,14 @@ async function sealMany(c, lots, source) { const keys = lots.map(() => L.randSca
   const tx = await c.C(c.cfg.router, ROUTER_ABI, c.wallet)[fromUsdc ? 'payFromUsdc' : 'payFromKusd'](denoms, pubs.map((p) => p[0]), pubs.map((p) => p[1])); await tx.wait();
   return { keys, total, tx: tx.hash }; }
 async function claimOne(c, note, to) { const x = L.decodeNote(note), f = await locate(c, x); if (!f) return { note: note.slice(0, 18) + '…', status: 'not sealed in the pool yet' }; if (f.spent) return { note: note.slice(0, 18) + '…', status: 'already claimed' };
-  const k = BigInt(f.ring.length), rel = c.cfg.relayer || ethers.ZeroAddress, fee = c.cfg.relayer ? BigInt(c.cfg.relayFee) : 0n;
+  const k = BigInt(f.ring.length), hype = f.asset === 'hype', rel = c.cfg.relayer || ethers.ZeroAddress, fee = c.cfg.relayer ? BigInt(hype ? c.cfg.relayFeeHype : c.cfg.relayFee) : 0n;
   if (!c.cfg.relayer) needWallet(c);
-  const m = BigInt(ethers.keccak256(coder.encode(WITHDRAW_TYPES, [c.cfg.chainId, c.cfg.pool, f.denom, f.ringId, k, to, rel, fee, ZERO_MEMO]))), sig = L.sign({ m, x, ring: f.ring, h: f.h, hash5 });
+  const m = BigInt(ethers.keccak256(coder.encode(WITHDRAW_TYPES, [c.cfg.chainId, await f.pool.getAddress(), f.denom, f.ringId, k, to, rel, fee, ZERO_MEMO]))), sig = L.sign({ m, x, ring: f.ring, h: f.h, hash5 });
   let hash;
-  if (c.cfg.relayer) { const r = await fetch(SITE + '/api/relay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ asset: 'usd', denom: f.denom.toString(), ringId: f.ringId.toString(), k: k.toString(), to, fee: fee.toString(), c0: sig.c0.toString(), s: sig.s.map(String), image: sig.image.map(String) }) }), j = await r.json(); if (j.error) throw new Error(j.error); hash = j.tx; await c.provider.waitForTransaction(hash); }
-  else { const tx = await c.pool.connect(c.wallet).withdraw(f.denom, f.ringId, k, to, rel, fee, sig.c0, sig.s, sig.image, ZERO_MEMO); await tx.wait(); hash = tx.hash; }
+  if (c.cfg.relayer) { const r = await fetch(SITE + '/api/relay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ asset: f.asset, denom: f.denom.toString(), ringId: f.ringId.toString(), k: k.toString(), to, fee: fee.toString(), c0: sig.c0.toString(), s: sig.s.map(String), image: sig.image.map(String) }) }), j = await r.json(); if (j.error) throw new Error(j.error); hash = j.tx; await c.provider.waitForTransaction(hash); }
+  else { const tx = await f.pool.connect(c.wallet).withdraw(f.denom, f.ringId, k, to, rel, fee, sig.c0, sig.s, sig.image, ZERO_MEMO); await tx.wait(); hash = tx.hash; }
   const toll = (f.denom * 30n) / 10000n;
-  return { amount: usd(f.denom), received: usd(f.denom - toll - fee), hiddenAmong: Number(k), gasPaidByYou: c.cfg.relayer ? 'none' : 'yes', tx: hash, status: 'claimed' }; }
+  return { amount: amt(f.denom, f.asset), received: hype ? ethers.formatEther(f.denom - toll - fee) : usd(f.denom - toll - fee), asset: hype ? 'HYPE (wrapped)' : 'kUSD', hiddenAmong: Number(k), gasPaidByYou: c.cfg.relayer ? 'none' : 'yes', tx: hash, status: 'claimed' }; }
 
 // ---- tools --------------------------------------------------------------------------------
 const str = (description) => ({ type: 'string', description }), obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -108,12 +112,29 @@ const TOOLS = {
       const tx = await c.C(c.cfg.router, ROUTER_ABI, c.wallet)[fromUsdc ? 'payFromUsdc' : 'payFromKusd'](due.map((i) => i.denom), due.map((i) => i.p[0]), due.map((i) => i.p[1])); await tx.wait();
       return { paid: usd(total) + (fromUsdc ? ' USDC' : ' kUSD'), memo: inv.memo, notes: due.length, tx: tx.hash, status: 'paid in full' }; } },
   kore_notes: { description: 'List the notes this agent holds locally (from invoices it created or payments it sent) and whether each is sealed in the pool, claimed, or still waiting to be paid.', inputSchema: obj({}),
-    run: async () => { const c = await chain(), s = load(c), out = []; let claimable = 0n; for (const n of s.notes.slice(0, 64)) { const f = await locate(c, L.decodeNote(n.note)), status = !f ? 'waiting to be paid' : f.spent ? 'claimed' : 'sealed, claimable'; if (f && !f.spent) claimable += BigInt(n.denom); out.push({ amount: usd(n.denom), label: n.label, kind: n.kind, status, hiddenAmong: f && !f.spent ? f.ring.length : undefined }); }
+    run: async () => { const c = await chain(), s = load(c), out = []; let claimable = 0n; for (const n of s.notes.slice(0, 64)) { const f = await locate(c, L.decodeNote(n.note)), status = !f ? 'waiting to be paid' : f.spent ? 'claimed' : 'sealed, claimable'; if (f && !f.spent && f.asset === 'usd') claimable += BigInt(n.denom); out.push({ amount: amt(BigInt(n.denom), n.asset || 'usd'), label: n.label, kind: n.kind, status, hiddenAmong: f && !f.spent ? f.ring.length : undefined }); }
       return { claimable: usd(claimable) + ' kUSD', notes: out, file: storeFile(c) }; } },
   kore_claim: { description: 'Claim sealed notes to an address through the relayer, with no gas. Claims every claimable local note unless one note or link is given. The claim cannot be linked to the deposit that funded it.', inputSchema: obj({ to: str('address that receives the kUSD'), note: str('optional: one note (kore-note-…) or pay link to claim instead of all local notes') }, ['to']),
     run: async ({ to, note }) => { const c = await chain(); if (!ethers.isAddress(to)) throw new Error('"to" must be an address'); const s = load(c), list = note ? [String(note).trim().split('#note=').pop()] : s.notes.map((n) => n.note), results = []; let got = 0n;
-      for (const n of list.slice(0, 32)) { try { const r = await claimOne(c, n, to); results.push(r); if (r.status === 'claimed') { got += ethers.parseUnits(r.received, 6); if (results.filter((x) => x.status === 'claimed').length % 9 === 0) await sleep(61_000); } } catch (e) { results.push({ note: n.slice(0, 18) + '…', status: 'failed: ' + (e.shortMessage || e.message) }); } }
+      for (const n of list.slice(0, 32)) { try { let r; try { r = await claimOne(c, n, to); } catch (e) { if (!/slow down/.test(e.message)) throw e; await sleep(61_000); r = await claimOne(c, n, to); } results.push(r); if (r.status === 'claimed') { if (r.asset === 'kUSD') got += ethers.parseUnits(r.received, 6); if (results.filter((x) => x.status === 'claimed').length % 9 === 0) await sleep(61_000); } } catch (e) { results.push({ note: n.slice(0, 18) + '…', status: 'failed: ' + (e.shortMessage || e.message) }); } }
       return { to, claimed: results.filter((r) => r.status === 'claimed').length, received: usd(got) + ' kUSD', results }; } },
+  kore_address: { description: 'Get this agent\'s KORE address: one reusable public address (starts with "kore") that anyone can pay privately in dollars or HYPE. Safe to publish. Every payment to it is sealed under a different one-time key, so payments cannot be linked to each other or to this agent.', inputSchema: obj({}),
+    run: async () => { const c = await chain(), s = await addrKey(c); return { address: S.encodeAddr(L.pubOf(s)), payLink: SITE + '/app#to=' + S.encodeAddr(L.pubOf(s)), accepts: ['USDC', 'kUSD', ...(c.cfg.inboxHype ? ['HYPE'] : [])], key: c.wallet ? 'derived from the wallet signature, the same address the KORE app shows for this wallet' : 'generated and kept in ' + storeFile(c) }; } },
+  kore_pay_address: { description: 'Pay a KORE address privately in one transaction. Dollars: a multiple of 10, from USDC (default) or kUSD. HYPE: a multiple of 0.1, sent as native HYPE. The recipient is not visible on-chain; this wallet and the amount are.', inputSchema: obj({ address: str('the KORE address to pay (kore…, 69 characters)'), amount: str('e.g. "250" for dollars or "2.5" for HYPE'), asset: { type: 'string', enum: ['usdc', 'kusd', 'hype'], description: 'what to pay with (default usdc)' } }, ['address', 'amount']),
+    run: async ({ address, amount, asset = 'usdc' }) => { const c = await chain(); needWallet(c); const to = S.decodeAddr(address), hype = asset === 'hype', inbox = hype ? c.cfg.inboxHype : c.cfg.inbox; if (!inbox) throw new Error((hype ? 'HYPE addresses' : 'addresses') + ' are not available on this network');
+      const t = String(amount).replace(/,/g, '').trim(); if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error('amount must be a plain number'); const a = ethers.parseUnits(t, hype ? 18 : 6), den = a > 0n ? S.split(a, hype ? HLOTS : LOTS.map((d) => d * U)) : null;
+      if (!den) throw new Error('amount must be a multiple of ' + (hype ? '0.1 HYPE' : '10')); if (den.length > MAX_NOTES) throw new Error('that amount needs ' + den.length + ' notes; one payment holds ' + MAX_NOTES + '. Use a rounder amount or split it.');
+      const show = (v) => (hype ? ethers.formatEther(v) + ' HYPE' : usd(v) + (asset === 'kusd' ? ' kUSD' : ' USDC')), bal = hype ? await c.provider.getBalance(c.address) : await (asset === 'kusd' ? c.kusd : c.usdc).balanceOf(c.address); if (bal < a) throw new Error('the wallet holds ' + show(bal) + ' and this needs ' + show(a));
+      const dv = S.derive(hs, to, den.length), args = [den, dv.keys.map((k) => k[0]), dv.keys.map((k) => k[1]), dv.R[0], dv.R[1]]; let tx;
+      if (hype) tx = await c.C(inbox, INBOX_HYPE_ABI, c.wallet).send(...args, { value: a }); else { await approve(c, asset === 'kusd' ? c.cfg.kusd : c.cfg.usdc, inbox, a); tx = await c.C(inbox, INBOX_ABI, c.wallet)[asset === 'kusd' ? 'sendFromKusd' : 'sendFromUsdc'](...args); }
+      await tx.wait(); return { paid: show(a), to: address, notes: den.length, tx: tx.hash, note: 'Only the owner of that address can find or claim this payment.' }; } },
+  kore_check_address: { description: 'Look for payments sent to this agent\'s KORE address and save them as local notes. Needs no wallet and no gas. Claim what it finds with kore_claim.', inputSchema: obj({}),
+    run: async () => { const c = await chain(), s = await addrKey(c), st = load(c); st.seen ||= {}; const found = [];
+      for (const [inbox, asset] of [[c.cfg.inbox, 'usd'], [c.cfg.inboxHype, 'hype']]) { if (!inbox) continue; const ib = c.C(inbox, INBOX_ABI), pl = asset === 'hype' ? c.hypePool : c.pool, n = Number(await ib.count());
+        for (let from = st.seen[asset] || 0; from < n; from += 200) for (const p of await ib.page(from, 200)) { const xs = S.scan(hs, s, p); if (!xs) continue;
+          for (const x of xs) { const note = L.encodeNote(x); if (st.notes.some((v) => v.note === note)) continue; const pub = L.pubOf(x), loc = await pl.locate(pub[0], pub[1]); if (!loc[0]) continue; st.notes.unshift({ note, denom: loc[1].toString(), asset, label: 'paid to my address', kind: 'address', at: Number(p[4]) * 1000 }); found.push({ amount: amt(loc[1], asset) }); } }
+        st.seen[asset] = n; }
+      save(c, st); return { address: S.encodeAddr(L.pubOf(s)), newNotes: found.length, found, next: found.length ? 'claim them with kore_claim' : 'nothing new' }; } },
 };
 
 // ---- MCP over stdio (JSON-RPC 2.0, one message per line) -----------------------------------

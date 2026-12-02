@@ -87,6 +87,17 @@ export const INBOX_ABI = [
   'function sendFromKusd(uint256[] denoms, uint256[] xs, uint256[] ys, uint256 rx, uint256 ry) returns (uint256)',
   'event Sent(uint256 indexed id, uint256 rx, uint256 ry, uint256 notes, uint256 value)',
 ];
+export const INBOX_HYPE_ABI = [
+  'function whype() view returns (address)',
+  'function pool() view returns (address)',
+  'function MAX_NOTES() view returns (uint256)',
+  'function count() view returns (uint256)',
+  'function totalNotes() view returns (uint256)',
+  'function totalValue() view returns (uint256)',
+  'function page(uint256 from, uint256 n) view returns (tuple(uint256 rx, uint256 ry, uint256 px0, uint32 notes, uint64 at)[])',
+  'function send(uint256[] denoms, uint256[] xs, uint256[] ys, uint256 rx, uint256 ry) payable returns (uint256)',
+  'event Sent(uint256 indexed id, uint256 rx, uint256 ry, uint256 notes, uint256 value)',
+];
 export const ROUTER_ABI = [
   'function vault() view returns (address)',
   'function pool() view returns (address)',

@@ -7,9 +7,9 @@ A private dollar on Elysium (Hyperliquid's layer 2, chain id 99901).
 - **The dark pool** (`KoreDark`) trades kUSD against HYPE in sealed batches. An order is funded by a shielded note and carries only a hash of its limit price until the batch closes. The contract then computes one clearing price from the revealed orders and pays everyone at it. No operator, no price feed.
 - **Payroll** (`KoreRouter`) seals up to 32 notes in one transaction, straight from USDC. One run pays a list of people; each gets a link and claims on their own.
 - **Invoices** are links that carry one-time public keys. The payer funds them through the router in one transaction and never sees the recipient's address.
-- **Agents**: `mcp/server.mjs` is an MCP server that gives an AI agent nine tools (status, mint, redeem, send, create / check / pay an invoice, list notes, claim). It runs on your machine; keys and notes never leave it. `claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs`
+- **Agents**: `mcp/server.mjs` is an MCP server that gives an AI agent twelve tools (status, mint, redeem, send, create / check / pay an invoice, list notes, claim). It runs on your machine; keys and notes never leave it. `claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs`
 - **Staking** (`KoreStaking`) is the toll address of every contract. Stake $KORE and the 0.30% tolls are split among stakers in the tokens they were paid in. No lock, no owner.
-- **Addresses** (`KoreInbox`) are reusable private addresses: one public key you can post anywhere, with every payment sealed under a fresh one-time key that only the owner can find or spend. See `client/stealth.js`.
+- **Addresses** (`KoreInbox` for dollars, `KoreInboxHype` for native HYPE) are reusable private addresses: one public key you can post anywhere, with every payment sealed under a fresh one-time key that only the owner can find or spend. See `client/stealth.js`.
 - **Locks** (`KoreLock`) pay a fixed rate in USDC on kUSD locked for 30 to 360 days. A lock is accepted only if its whole reward is already in the contract. No owner; the pool cannot be withdrawn.
 - **Notes** are the secret key of one deposit as text. Hand someone a note and they can claim it to any address; a relayer can send the claim so the receiver needs no gas.
 

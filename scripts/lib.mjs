@@ -33,8 +33,9 @@ export async function deployAll(signer, { usdc, whype, sink, kore, denoms = DENO
   const router = await d('KoreRouter', [await vault.getAddress(), await pool.getAddress()]);
   if (staking) { await (await staking.init([usdc, kusd, whype])).wait(); log('KoreStaking reward tokens set: USDC, kUSD, wrapped HYPE'); }
   const inbox = await d('KoreInbox', [await vault.getAddress(), await pool.getAddress()]);
+  const inboxHype = await d('KoreInboxHype', [await hypePool.getAddress()]);
   const lock = await d('KoreLock', [kusd, usdc, LOCK_TIERS.map(([days]) => days * 86400), LOCK_TIERS.map(([, bps]) => bps)]);
-  return { usdc, whype, sink, lock: await lock.getAddress(), inbox: await inbox.getAddress(), ...(staking ? { staking: sink, kore } : {}), vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
+  return { usdc, whype, sink, lock: await lock.getAddress(), inbox: await inbox.getAddress(), inboxHype: await inboxHype.getAddress(), ...(staking ? { staking: sink, kore } : {}), vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
 }
 
 /** Deploys only the fixed-rate lock, against a kUSD and USDC that already exist. */
@@ -47,6 +48,12 @@ export async function deployLock(signer, { kusd, usdc, tiers = LOCK_TIERS, log =
 export async function deployInbox(signer, { vault, pool, log = () => {} }) {
   const a = art('KoreInbox'), c = await new ethers.ContractFactory(a.abi, a.bytecode.object, signer).deploy(vault, pool);
   await c.waitForDeployment(); log(`KoreInbox deployed at ${await c.getAddress()}`); return await c.getAddress();
+}
+
+/** Deploys only the HYPE inbox, against a HYPE pool that already exists. */
+export async function deployInboxHype(signer, { hypePool, log = () => {} }) {
+  const a = art('KoreInboxHype'), c = await new ethers.ContractFactory(a.abi, a.bytecode.object, signer).deploy(hypePool);
+  await c.waitForDeployment(); log(`KoreInboxHype deployed at ${await c.getAddress()}`); return await c.getAddress();
 }
 
 /** Deploys only the router, against a vault and kUSD pool that already exist. */

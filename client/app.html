@@ -112,14 +112,14 @@
       </div>
 
       <div class="pane" id="p-address">
-        <p class="lead">One address you can post anywhere and reuse forever. Every payment to it is sealed under a fresh one-time key, so nobody watching the chain can tell that two payments went to the same person.</p>
+        <p class="lead">One address you can post anywhere and reuse forever. Pay it in dollars or in HYPE. Every payment is sealed under a fresh one-time key, so nobody watching the chain can tell that two payments went to the same person.</p>
         <label>Your address</label>
         <div id="adNew"><button class="btn go" id="adMake" style="margin-top:0">Create my address</button><div class="kv"><span>You sign one message. It costs nothing and sends no transaction.</span><b></b></div></div>
         <div class="notebox" id="adBox" hidden style="margin-top:0"><span class="cap">your kore address · safe to share</span><code id="adMine" style="word-break:break-all;margin:10px 0 12px"></code>
           <div class="row"><button class="mini" id="adCopy">Copy address</button><button class="mini" id="adLink">Copy pay link</button><button class="mini" id="adScan">Check for payments</button></div></div>
         <label for="adTo" style="margin-top:22px">Pay an address</label><input id="adTo" placeholder="kore…" spellcheck="false" autocomplete="off">
-        <label>Pay from</label><div class="seg" id="adSrc"><button data-s="usdc" class="on">USDC</button><button data-s="kusd">kUSD</button></div>
-        <label for="adAmt">Amount · any multiple of 10</label><div class="amt"><input id="adAmt" inputmode="decimal" placeholder="0" autocomplete="off"><span id="adUnit">USDC</span></div>
+        <label>Pay from</label><div class="seg" id="adSrc"><button data-s="usdc" class="on">USDC</button><button data-s="kusd">kUSD</button><button data-s="hype" id="adHypeBtn">HYPE</button></div>
+        <label for="adAmt" id="adAmtL">Amount · any multiple of 10</label><div class="amt"><input id="adAmt" inputmode="decimal" placeholder="0" autocomplete="off"><span id="adUnit">USDC</span></div>
         <div style="margin-top:14px"><div class="kv"><span>Sealed as</span><b id="adNotes">…</b></div><div class="kv"><span>Toll to pay</span><b>none · 0.30% when it is claimed</b></div></div>
         <button class="btn solid go" id="adGo">Pay privately</button>
       </div>
@@ -161,7 +161,7 @@
 import { chrome, $, api, usd, short, toast, copy, config } from '/common.js';
 import * as L from '/lsag.js';
 import * as S from '/stealth.js';
-import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ROUTER_ABI, INBOX_ABI, STAKING_ABI, LOCK_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, DARK_ABI, ROUTER_ABI, INBOX_ABI, INBOX_HYPE_ABI, STAKING_ABI, LOCK_ABI, WHYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '/abi.js';
 chrome();
 const E = window.ethers, cfg = await config(), ready = !!(cfg.vault && cfg.pool && cfg.kusd), hasDark = !!(cfg.dark && cfg.hypePool && cfg.whype);
 // The public RPC allows a few requests a second and refuses batches: send reads one at a time, spaced out.
@@ -186,6 +186,7 @@ $('net').textContent = `${cfg.network || 'Elysium'} · ${cfg.chainId}`; if (cfg.
 if (!cfg.staking || !cfg.mint) document.querySelector('[data-t=stake]').style.display = 'none';
 if (!cfg.lock) document.querySelector('[data-t=lock]').style.display = 'none';
 if (!cfg.inbox) document.querySelector('[data-t=address]').style.display = 'none';
+if (!cfg.inboxHype) $('adHypeBtn').style.display = 'none';
 if (!cfg.router) { document.querySelector('[data-t=pay]').style.display = 'none'; document.querySelector('[data-t=request]').style.display = 'none'; }
 if (!hasDark) { document.querySelector('[data-a=hype]').disabled = true; document.querySelector('[data-t=trade]').style.display = 'none'; }
 
@@ -466,21 +467,29 @@ setInterval(() => { if ($('p-stake').classList.contains('on')) refreshStake(); }
 
 // ---- addresses: one reusable key, a fresh one-time key per payment ----------------------
 const hsA = S.makeHs(E), akKey = () => 'kore.addr.' + cfg.chainId + '.' + (account || '').toLowerCase(); let ak = null, adSrc = 'usdc';
+const HLOTS = [1n, 10n, 100n, 1000n].map((x) => x * 10n ** 17n), adHype = () => adSrc === 'hype', adUnit = () => (adSrc === 'usdc' ? 'USDC' : adSrc === 'kusd' ? 'kUSD' : 'HYPE'), adStep = () => (adHype() ? '0.1' : '10');
+const adAmount = () => (adHype() ? parse($('adAmt').value, 18) : parse($('adAmt').value)), adShow = (v) => (adHype() ? fmt(v, 'hype') : usd(v, 0) + ' ' + adUnit());
 const myAddr = () => S.encodeAddr(L.pubOf(ak));
 function drawAddr() { if (!ak && account) { const v = localStorage.getItem(akKey()); if (v) ak = BigInt(v); } $('adNew').hidden = !!ak; $('adBox').hidden = !ak; if (ak) $('adMine').textContent = myAddr();
-  const a = parse($('adAmt').value), den = a ? S.split(a, LOTS) : []; $('adUnit').textContent = adSrc === 'usdc' ? 'USDC' : 'kUSD'; $('adNotes').textContent = !a ? '…' : !den ? 'the amount must be a multiple of 10' : den.length > MAX_PAY ? den.length + ' notes · one payment holds ' + MAX_PAY : den.length + (den.length === 1 ? ' note' : ' notes') + ' under one-time keys'; }
+  const a = adAmount(), den = a ? S.split(a, adHype() ? HLOTS : LOTS) : []; $('adUnit').textContent = adUnit(); $('adAmtL').textContent = 'Amount · any multiple of ' + adStep();
+  $('adNotes').textContent = !a ? '…' : !den ? 'the amount must be a multiple of ' + adStep() : den.length > MAX_PAY ? den.length + ' notes · one payment holds ' + MAX_PAY : den.length + (den.length === 1 ? ' note' : ' notes') + ' under one-time keys'; }
 $('adMake').onclick = async () => { if (!(await need())) return; drawAddr(); if (ak) return; try { toast('Sign the message in your wallet'); ak = S.secretFromSig(E, await signer.signMessage(S.ADDRESS_MESSAGE('koreelysium.org'))); localStorage.setItem(akKey(), ak.toString()); drawAddr(); toast('Your address is ready'); } catch (e) { err(e); } };
 $('adCopy').onclick = () => copy(myAddr(), 'address'); $('adLink').onclick = () => copy(location.origin + '/app#to=' + myAddr(), 'pay link');
 $('adAmt').oninput = drawAddr; $('adSrc').querySelectorAll('button').forEach((b) => (b.onclick = () => { adSrc = b.dataset.s; $('adSrc').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawAddr(); }));
-$('adScan').onclick = async () => { if (!ak || !cfg.inbox) return; await run($('adScan'), async () => { const c = C(cfg.inbox, INBOX_ABI), pool = C(cfg.pool, POOL_ABI), n = Number(await c.count()), seenKey = akKey() + '.seen', all = load(); let got = 0, val = 0n;
-    for (let from = +(localStorage.getItem(seenKey) || 0); from < n; from += 200) for (const p of await c.page(from, 200)) { const xs = S.scan(hsA, ak, p); if (!xs) continue;
-      for (const x of xs) { const note = L.encodeNote(x); if (all.some((v) => v.note === note)) continue; const pub = L.pubOf(x), loc = await pool.locate(pub[0], pub[1]); if (!loc[0]) continue; all.unshift({ note, asset: 'usd', denom: loc[1].toString(), at: Number(p[4]) * 1000, status: 'sealed', label: 'paid to my address' }); got++; val += loc[1]; } }
-    save(all); localStorage.setItem(seenKey, String(n)); drawNotes(); toast(got ? 'Found ' + got + (got === 1 ? ' note' : ' notes') + ' worth ' + usd(val, 0) + ' kUSD. They are in your notes, ready to claim.' : 'No new payments yet'); }); };
-$('adGo').onclick = async () => { if (!cfg.inbox) return toast('Addresses are not available on this network yet', true); let to; try { to = S.decodeAddr($('adTo').value); } catch { return toast('That is not a KORE address. It starts with kore and is 69 characters long.', true); }
-  const a = parse($('adAmt').value), den = a ? S.split(a, LOTS) : null; if (!den || !den.length) return toast('The amount must be a multiple of 10', true); if (den.length > MAX_PAY) return toast('That needs ' + den.length + ' notes and one payment holds ' + MAX_PAY + '. Send it in parts.', true);
-  if (!(await need())) return; const unit = adSrc === 'usdc' ? 'USDC' : 'kUSD'; if (a > (adSrc === 'usdc' ? bal.usdc : bal.kusd)) return toast('You need ' + usd(a, 0) + ' ' + unit + ' for this payment', true);
-  const dv = S.derive(hsA, to, den.length); await run($('adGo'), async () => { await approve(adSrc === 'usdc' ? cfg.usdc : cfg.kusd, cfg.inbox, a); toast('Confirm the payment in your wallet');
-    await (await C(cfg.inbox, INBOX_ABI, signer)[adSrc === 'usdc' ? 'sendFromUsdc' : 'sendFromKusd'](den, dv.keys.map((k) => k[0]), dv.keys.map((k) => k[1]), dv.R[0], dv.R[1])).wait(); toast('Paid ' + usd(a, 0) + ' ' + unit + ' privately'); $('adAmt').value = ''; drawAddr(); }); refresh(); };
+$('adScan').onclick = async () => { if (!ak) return; await run($('adScan'), async () => { const all = load(), got = { usd: [0, 0n], hype: [0, 0n] };
+    for (const [inbox, poolAddr, as] of [[cfg.inbox, cfg.pool, 'usd'], [cfg.inboxHype, cfg.hypePool, 'hype']]) { if (!inbox || !poolAddr) continue; const c = C(inbox, INBOX_ABI), pool = C(poolAddr, POOL_ABI), n = Number(await c.count()), seenKey = akKey() + '.seen.' + as;
+      for (let from = +(localStorage.getItem(seenKey) || 0); from < n; from += 200) for (const p of await c.page(from, 200)) { const xs = S.scan(hsA, ak, p); if (!xs) continue;
+        for (const x of xs) { const note = L.encodeNote(x); if (all.some((v) => v.note === note)) continue; const pub = L.pubOf(x), loc = await pool.locate(pub[0], pub[1]); if (!loc[0]) continue; all.unshift({ note, asset: as, denom: loc[1].toString(), at: Number(p[4]) * 1000, status: 'sealed', label: 'paid to my address' }); got[as][0]++; got[as][1] += loc[1]; } }
+      save(all); localStorage.setItem(seenKey, String(n)); }
+    drawNotes(); const k = got.usd[0] + got.hype[0], parts = [got.usd[0] ? usd(got.usd[1], 0) + ' kUSD' : '', got.hype[0] ? fmt(got.hype[1], 'hype') : ''].filter(Boolean).join(' and ');
+    toast(k ? 'Found ' + k + (k === 1 ? ' note' : ' notes') + ' worth ' + parts + '. They are in your notes, ready to claim.' : 'No new payments yet'); }); };
+$('adGo').onclick = async () => { const hype = adHype(), inbox = hype ? cfg.inboxHype : cfg.inbox; if (!inbox) return toast((hype ? 'HYPE addresses' : 'Addresses') + ' are not available on this network yet', true); let to; try { to = S.decodeAddr($('adTo').value); } catch { return toast('That is not a KORE address. It starts with kore and is 69 characters long.', true); }
+  const a = adAmount(), den = a ? S.split(a, hype ? HLOTS : LOTS) : null; if (!den || !den.length) return toast('The amount must be a multiple of ' + adStep(), true); if (den.length > MAX_PAY) return toast('That needs ' + den.length + ' notes and one payment holds ' + MAX_PAY + '. Send it in parts.', true);
+  if (!(await need())) return; if (a > (hype ? bal.hype : adSrc === 'usdc' ? bal.usdc : bal.kusd)) return toast('You need ' + adShow(a) + ' for this payment', true);
+  const dv = S.derive(hsA, to, den.length), args = [den, dv.keys.map((k) => k[0]), dv.keys.map((k) => k[1]), dv.R[0], dv.R[1]]; await run($('adGo'), async () => {
+    if (hype) { toast('Confirm the payment in your wallet'); await (await C(inbox, INBOX_HYPE_ABI, signer).send(...args, { value: a })).wait(); }
+    else { await approve(adSrc === 'usdc' ? cfg.usdc : cfg.kusd, inbox, a); toast('Confirm the payment in your wallet'); await (await C(inbox, INBOX_ABI, signer)[adSrc === 'usdc' ? 'sendFromUsdc' : 'sendFromKusd'](...args)).wait(); }
+    toast('Paid ' + adShow(a) + ' privately'); $('adAmt').value = ''; drawAddr(); }); refresh(); };
 
 // ---- locks: fixed-rate kUSD, paid in USDC ---------------------------------------------
 let lk = { tiers: [], tier: 3, pool: 0n, caps: [] };

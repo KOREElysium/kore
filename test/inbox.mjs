@@ -2,8 +2,8 @@
 import { ethers } from 'ethers';
 import { webcrypto } from 'node:crypto';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
-import { ERC20_ABI, VAULT_ABI, POOL_ABI, INBOX_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '../client/abi.js';
-import { deployAll, startAnvil, DENOMS, hash5 } from '../scripts/lib.mjs';
+import { ERC20_ABI, VAULT_ABI, POOL_ABI, INBOX_ABI, INBOX_HYPE_ABI, WITHDRAW_TYPES, ZERO_MEMO } from '../client/abi.js';
+import { deployAll, startAnvil, DENOMS, HYPE_DENOMS, hash5 } from '../scripts/lib.mjs';
 const L = await import('../client/lsag.js'), S = await import('../client/stealth.js');
 
 const RPC_PORT = 8613, CHAIN = 31337, U = 1_000_000n;
@@ -73,6 +73,24 @@ try {
   ok(loc[1] === 10_000n * U && (await kusd.balanceOf(to)) - c0 === 10_000n * U - (10_000n * U * 30n) / 10_000n, 'the 10,000 note is claimed to a fresh wallet through a relayer, less the 0.30% toll');
   ok(await pool.isSpent(sg.image[0], sg.image[1]), 'and it cannot be claimed twice');
   ok((await usdc.balanceOf(d.vault)) >= (await kusd.totalSupply()), 'vault USDC still covers every kUSD');
+
+  console.log('the same address, paid in HYPE');
+  const E18 = 10n ** 18n, hin = new ethers.Contract(d.inboxHype, INBOX_HYPE_ABI, provider), hpool = new ethers.Contract(d.hypePool, POOL_ABI, provider), wh = new ethers.Contract(d.whype, ERC20_ABI, provider);
+  ok((await hin.pool()) === d.hypePool && (await hin.whype()) === d.whype && (await hin.count()) === 0n, 'the HYPE inbox points at the HYPE pool and wrapped HYPE');
+  const hden = S.split(123n * E18 / 10n, HYPE_DENOMS), hp = S.derive(hs, S.decodeAddr(addr), hden.length), hargs = [hden, hp.keys.map((k) => k[0]), hp.keys.map((k) => k[1]), hp.R[0], hp.R[1]];
+  ok(hden.length === 6 && S.split(E18 / 20n, HYPE_DENOMS) === null, '12.3 HYPE splits into six notes; 0.05 HYPE cannot be sent');
+  ok(await reverts(hin.connect(alice).send(...hargs, { value: 12n * E18 }), 'attach exactly'), 'attaching the wrong amount of HYPE is refused');
+  const h0 = await provider.getBalance(await A(alice)); await send(hin.connect(alice).send(...hargs, { value: 123n * E18 / 10n }));
+  ok(h0 - (await provider.getBalance(await A(alice))) >= 123n * E18 / 10n && (await hin.count()) === 1n && (await hin.totalValue()) === 123n * E18 / 10n, 'Alice pays 12.3 native HYPE to the address in one transaction');
+  ok((await provider.getBalance(d.inboxHype)) === 0n && (await wh.balanceOf(d.inboxHype)) === 0n && (await wh.balanceOf(d.hypePool)) === 123n * E18 / 10n, 'the inbox keeps nothing: the HYPE is wrapped and sealed in the pool');
+  const hfound = S.scan(hs, s, (await hin.page(0, 10))[0]); let htotal = 0n; for (const hx of hfound || []) { const l = await hpool.locate(...L.pubOf(hx)); if (l[0]) htotal += l[1]; }
+  ok(hfound?.length === 6 && htotal === 123n * E18 / 10n, 'the owner finds it with the same key and recovers all six notes');
+  ok(S.scan(hs, other, (await hin.page(0, 10))[0]) === null, 'nobody else can');
+  ok(await reverts(hin.connect(alice).send([HYPE_DENOMS[0]], [hp.keys[0][0]], [hp.keys[0][1]], hp.R[0], hp.R[1], { value: HYPE_DENOMS[0] })), 'a one-time key cannot be used twice');
+  { const x = hfound[0], pub = L.pubOf(x), loc = await hpool.locate(pub[0], pub[1]), r = await hpool.ring(loc[1], loc[2]), h = [r.hx, r.hy], ring = r.xs.map((v, i) => [v, r.ys[i]]), to = await A(carol), rel = await A(relayer);
+    const m = BigInt(ethers.keccak256(coder.encode(WITHDRAW_TYPES, [CHAIN, d.hypePool, loc[1], loc[2], ring.length, to, rel, 0n, ZERO_MEMO]))), sg = L.sign({ m, x, ring, h, hash5 });
+    const w0 = await wh.balanceOf(to); await send(hpool.connect(relayer).withdraw(loc[1], loc[2], ring.length, to, rel, 0n, sg.c0, sg.s, sg.image, ZERO_MEMO));
+    ok(loc[1] === 10n * E18 && (await wh.balanceOf(to)) - w0 === 10n * E18 - (10n * E18 * 30n) / 10_000n, 'the 10 HYPE note is claimed to a fresh wallet, less the 0.30% toll'); }
 } catch (e) { bad++; console.error(e); } finally { anvil.stop(); }
 console.log(`\ninbox: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

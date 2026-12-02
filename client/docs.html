@@ -67,6 +67,9 @@ claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs
       <tr><td>kore_send</td><td>seal an amount and get back pay links to hand out</td></tr>
       <tr><td>kore_notes</td><td>the notes this agent holds and what is claimable</td></tr>
       <tr><td>kore_claim</td><td>claim notes to any address through the relayer. No wallet, no gas</td></tr>
+      <tr><td>kore_address</td><td>this agent's reusable KORE address. No wallet needed</td></tr>
+      <tr><td>kore_pay_address</td><td>pay a KORE address in USDC, kUSD or native HYPE in one transaction</td></tr>
+      <tr><td>kore_check_address</td><td>find payments sent to this agent's address and keep them as notes</td></tr>
       <tr><td>kore_mint</td><td>USDC to kUSD, 1:1</td></tr>
       <tr><td>kore_redeem</td><td>kUSD back to USDC, less 0.30%</td></tr>
     </table></div>
@@ -89,7 +92,8 @@ claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs
     <ul><li>The sender picks a random <code>r</code> and computes the shared point <code>r·S</code>. Note <code>i</code> of the payment is sealed under the one-time key <code>P<sub>i</sub> = S + h(r·S, i)·G</code>.</li><li><code>sendFromUsdc</code> or <code>sendFromKusd</code> pulls the funds, seals every note in the kUSD pool and stores the sender's random point <code>R = r·G</code>. One transaction, up to 32 notes, any multiple of 10.</li><li>The owner computes the same shared point as <code>s·R</code>, so the secret of note <code>i</code> is <code>s + h(s·R, i)</code>. Nobody else can compute it, recognise the payment or spend it.</li><li>A wallet finds its payments by reading <code>page(from, n)</code> and testing each one against its key. Matches become ordinary notes, claimed with the same ring signature as any other.</li></ul>
     <p>Two payments to one address use different random points, so their keys have nothing in common that an observer can see. The contract never receives the address itself. It has no owner and holds nothing between calls. The sender's wallet and the size of each note are public, as with any deposit.</p>
     <p>In the app, the key <code>s</code> is derived from a signature your wallet makes over a fixed message, so the same wallet always opens the same address. Treat that signature like a private key: only sign it on this site.</p>
-    <div class="tbl"><table><tr><td>Inbox contract</td><td id="aIn">…</td></tr></table></div>
+    <p><b>HYPE.</b> <code>KoreInboxHype</code> does the same for the HYPE pool. <code>send</code> is payable: attach native HYPE equal to the sum of the notes, in sizes of 0.1, 1, 10 or 100. The contract wraps it and seals it in the same transaction. The same KORE address and the same key work for both inboxes, and a claim pays out wrapped HYPE.</p>
+    <div class="tbl"><table><tr><td>Inbox contract</td><td id="aIn">…</td></tr><tr><td>HYPE inbox contract</td><td id="aInH">…</td></tr></table></div>
 
     <div id="lockDoc" style="display:none">
     <h3 id="locks">Fixed-rate locks</h3>
@@ -123,5 +127,5 @@ npm run dev          # local chain, contracts, relayer and this site on :8350</p
 </main>
 <script type="module">
 import { chrome, config, $ } from '/common.js'; chrome();
-config().then((c) => { if (c.lock) { $('lockDoc').style.display = ''; $('lockTag').style.display = ''; } for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink], ['aKo', c.mint], ['aSt', c.staking], ['aLk', c.lock], ['aIn', c.inbox]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
+config().then((c) => { if (c.lock) { $('lockDoc').style.display = ''; $('lockTag').style.display = ''; } for (const [id, a] of [['aV', c.vault], ['aK', c.kusd], ['aP', c.pool], ['aH', c.hypePool], ['aD', c.dark], ['aU', c.usdc], ['aS', c.sink], ['aKo', c.mint], ['aSt', c.staking], ['aLk', c.lock], ['aIn', c.inbox], ['aInH', c.inboxHype]]) $(id).innerHTML = a ? `<a href="${c.explorer}/address/${a}" target="_blank" rel="noopener" style="color:var(--q)">${a}</a>` : 'shown here once the contracts are deployed'; });
 </script></body></html>

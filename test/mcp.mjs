@@ -29,7 +29,7 @@ try {
   const usdc = new ethers.Contract(d.usdc, [...ERC20_ABI, 'function mint(address,uint256)'], bSigner), kusd = new ethers.Contract(d.kusd, ERC20_ABI, provider), vault = new ethers.Contract(d.vault, VAULT_ABI, provider), pool = new ethers.Contract(d.pool, POOL_ABI, provider);
   await send(usdc.mint(addrB, 10_000n * U));
   const relKey = ethers.Wallet.createRandom().privateKey; await send(deployer.sendTransaction({ to: new ethers.Wallet(relKey).address, value: ethers.parseEther('2') }));
-  web = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(WEB), CHAIN_ID: String(CHAIN), RPC_URL: anvil.url, VAULT_ADDR: d.vault, POOL_ADDR: d.pool, HYPE_POOL_ADDR: d.hypePool, DARK_ADDR: d.dark, ROUTER_ADDR: d.router, RELAYER_KEY: relKey, KEEPER_MS: '600000' }, stdio: ['ignore', 'ignore', 'inherit'] });
+  web = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(WEB), CHAIN_ID: String(CHAIN), RPC_URL: anvil.url, VAULT_ADDR: d.vault, POOL_ADDR: d.pool, HYPE_POOL_ADDR: d.hypePool, DARK_ADDR: d.dark, ROUTER_ADDR: d.router, INBOX_ADDR: d.inbox, INBOX_HYPE_ADDR: d.inboxHype, RELAYER_KEY: relKey, KEEPER_MS: '600000' }, stdio: ['ignore', 'ignore', 'inherit'] });
   const SITE = 'http://127.0.0.1:' + WEB; for (let i = 0; i < 60; i++) { try { await fetch(SITE + '/api/config'); break; } catch { await new Promise((r) => setTimeout(r, 150)); } }
   const homeA = mkdtempSync(path.join(os.tmpdir(), 'koreA-')), homeB = mkdtempSync(path.join(os.tmpdir(), 'koreB-'));
   A = agent({ KORE_SITE: SITE, KORE_HOME: homeA, KORE_PRIVATE_KEY: '' }); B = agent({ KORE_SITE: SITE, KORE_HOME: homeB, KORE_PRIVATE_KEY: KEY_B });
@@ -39,7 +39,7 @@ try {
   ok(init.result?.serverInfo?.name === 'kore' && init.result.protocolVersion === '2025-06-18' && !!init.result.capabilities.tools, 'initialize answers with server info and the tools capability');
   A.notify('notifications/initialized'); ok(JSON.stringify((await A.rpc('ping')).result) === '{}', 'ping answers, and a notification gets no reply');
   const list = (await A.rpc('tools/list')).result.tools;
-  ok(list.length === 9 && list.every((t) => t.name.startsWith('kore_') && t.description.length > 20 && t.inputSchema.type === 'object'), 'tools/list returns nine described tools with schemas');
+  ok(list.length === 12 && list.every((t) => t.name.startsWith('kore_') && t.description.length > 20 && t.inputSchema.type === 'object'), 'tools/list returns twelve described tools with schemas');
   ok((await A.rpc('nope/nope')).error?.code === -32601, 'an unknown method is a JSON-RPC error');
   ok((await A.rpc('tools/call', { name: 'kore_nope' })).error?.code === -32602, 'an unknown tool is refused');
   await B.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
@@ -81,6 +81,20 @@ try {
   const mint = await B.call('kore_mint', { amount: '40.5' }); ok(mint.minted === '40.5 kUSD' && (await kusd.balanceOf(addrB)) === 40_500_000n, 'kore_mint turns 40.5 USDC into kUSD');
   const red = await B.call('kore_redeem', { amount: '40.5' }); ok(red.received === '40.3785 USDC' && (await kusd.balanceOf(addrB)) === 0n, 'kore_redeem pays 40.3785 USDC back');
   ok(/holds/.test((await B.call('kore_send', { amount: '320000' })).error || ''), 'sending more than the wallet holds is refused before any transaction');
+  console.log('addresses');
+  const adA = await A.call('kore_address'), adA2 = await A.call('kore_address'), adB = await B.call('kore_address');
+  ok(/^kore[23][0-9a-f]{64}$/.test(adA.address) && adA.address === adA2.address && adA.accepts.includes('HYPE'), 'kore_address gives the walletless agent one stable address');
+  ok(/^kore[23][0-9a-f]{64}$/.test(adB.address) && adB.address !== adA.address && /wallet signature/.test(adB.key), 'the agent with a wallet derives its address from the wallet');
+  ok((await A.call('kore_check_address')).newNotes === 0, 'kore_check_address finds nothing before any payment');
+  const pd = await B.call('kore_pay_address', { address: adA.address, amount: '110' }), ph = await B.call('kore_pay_address', { address: adA.address, amount: '1.2', asset: 'hype' });
+  ok(pd.notes === 2 && pd.paid === '110.0 USDC' && ph.notes === 3 && ph.paid === '1.2 HYPE', 'kore_pay_address pays that address 110 USDC and 1.2 HYPE');
+  ok(/multiple of 10/.test((await B.call('kore_pay_address', { address: adA.address, amount: '15' })).error || '') && /not a KORE address/.test((await B.call('kore_pay_address', { address: addrB, amount: '10' })).error || ''), 'an odd amount or a wallet address is refused');
+  const chk = await A.call('kore_check_address'), chk2 = await A.call('kore_check_address');
+  ok(chk.newNotes === 5 && chk2.newNotes === 0, 'kore_check_address finds all five notes once');
+  ok((await B.call('kore_check_address')).newNotes === 0, 'the payer finds none of them under its own address');
+  const dest3 = ethers.Wallet.createRandom().address, wh = new ethers.Contract(d.whype, ERC20_ABI, provider), c3 = await A.call('kore_claim', { to: dest3 }); if (process.env.DEBUG) console.log(JSON.stringify(c3), (await kusd.balanceOf(dest3)).toString());
+  ok((await kusd.balanceOf(dest3)) === 110n * U - 330_000n - 1_000_000n, 'kore_claim pays the 110 kUSD to a fresh address, less tolls and relay fees');
+  ok((await wh.balanceOf(dest3)) === 12n * 10n ** 17n - (12n * 10n ** 17n * 30n) / 10_000n - 3n * 20_000_000_000_000_000n, 'and the 1.2 HYPE too, wrapped, with no gas from the agent');
   ok((await usdc.balanceOf(d.vault)) >= (await kusd.totalSupply()), 'vault USDC still covers every kUSD');
   ok(A.stray.length === 0 && B.stray.length === 0, 'nothing but JSON-RPC was written to stdout');
 } catch (e) { bad++; console.error(e); } finally { A?.stop(); B?.stop(); web?.kill(); anvil.stop(); }
