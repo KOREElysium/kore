@@ -7,6 +7,7 @@ A private dollar on Elysium (Hyperliquid's layer 2, chain id 99901).
 - **The dark pool** (`KoreDark`) trades kUSD against HYPE in sealed batches. An order is funded by a shielded note and carries only a hash of its limit price until the batch closes. The contract then computes one clearing price from the revealed orders and pays everyone at it. No operator, no price feed.
 - **Payroll** (`KoreRouter`) seals up to 32 notes in one transaction, straight from USDC. One run pays a list of people; each gets a link and claims on their own.
 - **Invoices** are links that carry one-time public keys. The payer funds them through the router in one transaction and never sees the recipient's address.
+- **Agents**: `mcp/server.mjs` is an MCP server that gives an AI agent nine tools (status, mint, redeem, send, create / check / pay an invoice, list notes, claim). It runs on your machine; keys and notes never leave it. `claude mcp add kore -- node /full/path/to/kore/mcp/server.mjs`
 - **Notes** are the secret key of one deposit as text. Hand someone a note and they can claim it to any address; a relayer can send the claim so the receiver needs no gas.
 
 The server in this repository serves the site, reads the contracts for `/api/stats`, and optionally relays withdrawals. It holds no user funds and keeps no ledger.
@@ -20,7 +21,7 @@ contracts/src/   KUSD.sol, KoreVault.sol, KorePool.sol (deployed for kUSD and fo
 client/          landing page, app, docs, lsag.js (the ring-signature code), abi.js
 server/index.js  static site + /api/config, /api/stats, /api/relay, /api/dark/*, and a keeper that settles batches
 scripts/         deploy.mjs and shared helpers
-test/            lsag.test.mjs (20 checks), e2e.mjs (54), dark.mjs (46), router.mjs (27), all on a local anvil chain
+test/            lsag.test.mjs (20 checks), e2e.mjs (54), dark.mjs (46), router.mjs (27), mcp.mjs (31), all on a local anvil chain
 ```
 
 ## Run
