@@ -17,7 +17,7 @@ const EXPLORER = process.env.EXPLORER || 'https://elysium.kinetiq.xyz/explorer';
 const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || '');
 const dep = (() => { const f = path.join(ROOT, 'deployments', CHAIN_ID + '.json'); try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; } catch { return {}; } })();
 const pick = (env, key) => (isAddr(process.env[env]) ? process.env[env] : dep[key] || '');
-const VAULT = pick('VAULT_ADDR', 'vault'), POOL = pick('POOL_ADDR', 'pool'), HYPE_POOL = pick('HYPE_POOL_ADDR', 'hypePool'), DARK = pick('DARK_ADDR', 'dark');
+const VAULT = pick('VAULT_ADDR', 'vault'), POOL = pick('POOL_ADDR', 'pool'), HYPE_POOL = pick('HYPE_POOL_ADDR', 'hypePool'), DARK = pick('DARK_ADDR', 'dark'), ROUTER = pick('ROUTER_ADDR', 'router');
 const KORE_MINT = isAddr(process.env.KORE_MINT) ? process.env.KORE_MINT : '';
 const X_URL = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]{1,15}$/.test(process.env.X_URL || '') ? process.env.X_URL : '';
 const GH_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(process.env.GH_URL || '') ? process.env.GH_URL : 'https://github.com/KOREElysium/kore';
@@ -52,7 +52,7 @@ const relayerAddr = relayer ? await relayer.getAddress() : '';
 
 const addrs = {};
 const config = () => ({ chainId: CHAIN_ID, chainHex: '0x' + CHAIN_ID.toString(16), rpcUrl: RPC_URL, explorer: EXPLORER, network: process.env.NETWORK || (CHAIN_ID === 99901 ? 'Elysium' : 'Local chain'), gas: 'HYPE',
-  vault: VAULT, pool: POOL, hypePool: HYPE_POOL, dark: DARK, kusd: addrs.kusd || '', usdc: addrs.usdc || '', whype: addrs.whype || '', sink: addrs.sink || '', period: addrs.period || 0,
+  vault: VAULT, pool: POOL, hypePool: HYPE_POOL, dark: DARK, router: ROUTER, kusd: addrs.kusd || '', usdc: addrs.usdc || '', whype: addrs.whype || '', sink: addrs.sink || '', period: addrs.period || 0,
   mint: KORE_MINT, x: X_URL, gh: GH_URL, relayer: relayerAddr, relayFee: RELAY_FEE.toString(), relayFeeHype: RELAY_FEE_HYPE.toString() });
 let stats = { live: false }, statsAt = 0, pending = null;
 

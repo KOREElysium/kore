@@ -9,5 +9,7 @@
   "hypePool": "0x698b58a077B118CBeeBe33f032F85c42038a9c1a",
   "dark": "0x61b4F6BF900489B4CB1C7C1ef750e133caFb0332",
   "period": 300,
-  "deployedAt": "2026-12-01T23:43:04.939Z"
+  "deployedAt": "2026-12-01T23:43:04.939Z",
+  "router": "0x1A778a7C81efe2A86f45D0664d593dF180C0f85c",
+  "routerDeployedAt": "2026-12-02T03:02:34.226Z"
 }

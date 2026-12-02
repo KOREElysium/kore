@@ -26,7 +26,14 @@ export async function deployAll(signer, { usdc, whype, sink, denoms = DENOMS, hy
   if (!whype) whype = await (await d('MockWHYPE', [])).getAddress();
   const hypePool = await d('KorePool', [whype, sink, hypeDenoms]);
   const dark = await d('KoreDark', [await pool.getAddress(), await hypePool.getAddress(), kusd, whype, sink, period]);
-  return { usdc, whype, sink, vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), period };
+  const router = await d('KoreRouter', [await vault.getAddress(), await pool.getAddress()]);
+  return { usdc, whype, sink, vault: await vault.getAddress(), kusd, pool: await pool.getAddress(), hypePool: await hypePool.getAddress(), dark: await dark.getAddress(), router: await router.getAddress(), period };
+}
+
+/** Deploys only the router, against a vault and kUSD pool that already exist. */
+export async function deployRouter(signer, { vault, pool, log = () => {} }) {
+  const a = art('KoreRouter'), c = await new ethers.ContractFactory(a.abi, a.bytecode.object, signer).deploy(vault, pool);
+  await c.waitForDeployment(); log(`KoreRouter deployed at ${await c.getAddress()}`); return await c.getAddress();
 }
 
 /** Starts a local anvil chain and resolves once it answers. */

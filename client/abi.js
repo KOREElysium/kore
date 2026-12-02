@@ -75,4 +75,17 @@ export const DARK_ABI = [
   'event Paid(uint256 indexed id, address indexed recipient, uint256 usdOut, uint256 hypeOut)',
   'event Reclaimed(uint256 indexed id, address indexed recipient, uint256 amount, uint256 penalty)',
 ];
+export const ROUTER_ABI = [
+  'function vault() view returns (address)',
+  'function pool() view returns (address)',
+  'function usdc() view returns (address)',
+  'function kusd() view returns (address)',
+  'function MAX_NOTES() view returns (uint256)',
+  'function totalRuns() view returns (uint256)',
+  'function totalNotes() view returns (uint256)',
+  'function totalValue() view returns (uint256)',
+  'function payFromUsdc(uint256[] denoms, uint256[] xs, uint256[] ys) returns (uint256)',
+  'function payFromKusd(uint256[] denoms, uint256[] xs, uint256[] ys) returns (uint256)',
+  'event Run(address indexed payer, uint256 notes, uint256 value, bool fromUsdc)',
+];
 export const WHYPE_ABI = ['function deposit() payable', 'function withdraw(uint256)'];
